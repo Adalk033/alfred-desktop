@@ -1,0 +1,13 @@
+**********************************************************************
+** Visual Studio 2026 Developer PowerShell v18.12.1
+** Copyright (c) 2026 Microsoft Corporation
+**********************************************************************
+MSBuild version 18.12.3-1.26559.12+8df097b6f for .NET Framework
+
+  Determining projects to restore...
+  Restored H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Alfred.UI.csproj (in 2.03 sec).
+H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Pages\ModelsPage.xaml.cs(91,17): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Page' [H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Alfred.UI.csproj]
+H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Pages\ModelsPage.xaml.cs(244,58): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'StarterModelOption' [H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Alfred.UI.csproj]
+H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Pages\ModelsPage.xaml.cs(91,17): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'Page' [H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Alfred.UI.csproj]
+H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Pages\ModelsPage.xaml.cs(244,58): warning CS0252: Possible unintended reference comparison; to get a value comparison, cast the left hand side to type 'StarterModelOption' [H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\Alfred.UI.csproj]
+  Alfred.UI -> H:\Projects\Alfreds\alfred-desktop\ui\Alfred.UI\bin\x64\Release\net11.0-windows10.0.19041.0\win-x64\Alfred.UI.dll

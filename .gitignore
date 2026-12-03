@@ -54,3 +54,11 @@ server.lock
 api-connection.json
 alfred-data/
 server-data/
+**/bin/
+**/obj/
+__pycache__/
+*.pyc
+*.dpapi
+*.snapshot
+client-data/
+legacy/
