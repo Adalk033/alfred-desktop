@@ -1,0 +1,8 @@
+{
+  "case": "opening-models-and-requesting-suggestion-do-not-persist-policy-or-resources",
+  "status": "PASS",
+  "idle_policy_rows": 0,
+  "models_checked": 1,
+  "resources_changed": false,
+  "original_profile_used": false
+}

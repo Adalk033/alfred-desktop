@@ -394,7 +394,7 @@
 
                         <NumberBox x:Name="MaxTokensBox" Grid.Row="1" Grid.Column="0"
                                    Header="Máximo de tokens"
-                                   Minimum="1" Maximum="131072"
+                                   Minimum="1" Maximum="8192"
                                    SpinButtonPlacementMode="Inline"
                                    SmallChange="256" LargeChange="1024" />
 
@@ -409,7 +409,7 @@
                                   Header="Modo de razonamiento del modelo"
                                   OffContent="Desactivado" OnContent="Activado"
                                   Toggled="OnAdvancedToggled" />
-                        <TextBlock Text="Cuando esta activado se inyecta el token &lt;|think|&gt; al inicio del system prompt. La UI y el historial solo muestran la respuesta final."
+                        <TextBlock Text="El template y la configuración del servidor controlan el razonamiento. Este contrato no admite un override desde Desktop."
                                FontSize="11" TextWrapping="Wrap"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 

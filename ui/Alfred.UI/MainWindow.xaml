@@ -37,11 +37,11 @@
                 <!-- Indicador de tokens del contexto -->
                 <StackPanel x:Name="TokenMeterPanel" Orientation="Horizontal" Spacing="6"
                             VerticalAlignment="Center" Visibility="Collapsed"
-                            ToolTipService.ToolTip="Uso estimado del contexto del modelo">
+                            ToolTipService.ToolTip="Conteo de tokens del borrador">
                     <FontIcon Glyph="&#xE9D9;" FontSize="11"
                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <ProgressBar x:Name="TokenMeterBar" Width="80" Height="6"
-                                 AutomationProperties.Name="Uso estimado del contexto del modelo"
+                                 AutomationProperties.Name="Conteo de tokens del borrador"
                                  Minimum="0" Maximum="100" Value="0"
                                  VerticalAlignment="Center" />
                     <TextBlock x:Name="TokenMeterText" Text="—" FontSize="11"
