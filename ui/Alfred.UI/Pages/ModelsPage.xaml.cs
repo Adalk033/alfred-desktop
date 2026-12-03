@@ -1,4 +1,4 @@
-using Alfred.UI.Models;
+﻿using Alfred.UI.Models;
 using Alfred.UI.Services;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -20,6 +20,7 @@ public sealed partial class ModelsPage : Page
     private const string StarterChoiceSetting = "starter_model_choice";
     private bool _profileBusy;
     private bool _configLoaded;
+    private bool _loadingIdleTimeout;
     private bool _isAutoTuned;          // true cuando los valores mostrados son del auto-tune
     private bool _modelTransferActive;
     private int _starterSelectionGeneration;
@@ -81,14 +82,17 @@ public sealed partial class ModelsPage : Page
         base.OnNavigatedTo(e);
         if (e.Parameter is AlfredApiClient api)
             _api = api;
+        if(_api!=null){_downloader.Configure(_api);_hf.Configure(_api);try{await _downloader.RefreshInstalledAsync();}catch{}}
 
         ModelsDirText.Text = $"Directorio de modelos: {_downloader.ModelsDirectory}";
         await LoadData();
         await LoadConfig();
+        ApplyServerPermissions();
+        await RefreshServerJobs();
         if (_api != null && StarterModelCombo.SelectedItem == null)
         {
             var savedChoice = await _api.GetUserSettingAsync(StarterChoiceSetting);
-            if (Frame?.Content == this && StarterModelCombo.SelectedItem == null)
+            if (ReferenceEquals(Frame?.Content, this) && StarterModelCombo.SelectedItem == null)
                 StarterModelCombo.SelectedItem = StarterModelCatalog.Models.FirstOrDefault(option =>
                     string.Equals(option.FileName, savedChoice, StringComparison.Ordinal));
         }
@@ -241,7 +245,7 @@ public sealed partial class ModelsPage : Page
         StarterDownloadButton.IsEnabled = !_modelTransferActive;
         if (_api == null) return;
         var estimate = await _api.EstimateModelAsync(option.EstimatedBytes);
-        if (generation != _starterSelectionGeneration || StarterModelCombo.SelectedItem != option) return;
+        if (generation != _starterSelectionGeneration || !ReferenceEquals(StarterModelCombo.SelectedItem, option)) return;
         StarterDetails.Text = $"{option.Label} · Tamaño aproximado: {FormatBytes(option.EstimatedBytes)}\nOrigen: Hugging Face / {option.RepoId}\nLicencia: {option.License}\n{ModelEstimate.Describe(estimate?.Estimate)}";
     }
 
@@ -284,7 +288,7 @@ public sealed partial class ModelsPage : Page
     {
         if (_api == null) return;
         DownloadProgressText.Text = "Cargando modelo...";
-        var (success, error, warning) = await _api.ChangeModelAsync(System.IO.Path.Combine(_downloader.ModelsDirectory, fileName));
+        var (success, error, warning) = await _api.ChangeModelAsync(await _downloader.ResolveModelIdAsync(fileName));
         DownloadProgressText.Text = success
             ? "Modelo listo. Ya puedes volver al chat."
             : $"El modelo está disponible, pero no se pudo cargar. Puedes intentarlo desde la lista. {error}";
@@ -324,11 +328,8 @@ public sealed partial class ModelsPage : Page
             WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
             var file = await picker.PickSingleFileAsync();
             if (file == null) return;
-            var properties = await file.GetBasicPropertiesAsync();
-            using var random = await file.OpenReadAsync();
-            using var stream = random.AsStreamForRead();
             bool success = await RunModelTransferAsync(ImportModelButton, "Importar GGUF", file.Name, "Importando",
-                progress => _downloader.ImportModelAsync(stream, file.Name, checked((long)properties.Size), progress),
+                progress => _downloader.ImportModelAsync(file.Path, progress),
                 alreadyReserved: true);
             if (success) await SelectImportedModelAsync(file.Name);
         }
@@ -381,7 +382,8 @@ public sealed partial class ModelsPage : Page
                     if (generation != _modelTransferGeneration || !CancelDownloadButton.IsEnabled) return;
                     if (error != null || cancelled || completed) return;
                     DownloadProgressBar.Value = Math.Clamp(percent, 0, 100);
-                    DownloadProgressText.Text = $"{action} {fileName}: {FormatBytes(current)} / {(total > 0 ? FormatBytes(total) : "?")} ({percent:F1}%)";
+                    DownloadProgressBar.IsIndeterminate = total <= 0;
+                    DownloadProgressText.Text = total>0 ? $"{action} {fileName}: {FormatBytes(current)} / {FormatBytes(total)} ({percent:F1}%)" : $"{action} {fileName}: {FormatBytes(current)} / total desconocido";
                 });
             });
             DownloadProgressText.Text = finalMessage ?? (success
@@ -424,7 +426,7 @@ public sealed partial class ModelsPage : Page
 
         var status = await _api.GetModelStatusAsync();
         RuntimeStatus.Visibility = Visibility.Collapsed;
-        ThinkingEnabledToggle.IsEnabled = status?.Chat?.Reasoning is null or "toggle" or "effort";
+        ThinkingEnabledToggle.IsEnabled = false;
         ThinkingEnabledToggle.Header = status?.Chat?.Reasoning switch
         {
             "effort" => "Esfuerzo de razonamiento predeterminado",
@@ -579,13 +581,22 @@ public sealed partial class ModelsPage : Page
             ConfigInfoBar.IsOpen = true;
         }
 
-        // Cargar timeout de descarga del modelo (movido desde SettingsPage)
-        var timeoutStr = await _api.GetAppSettingAsync("model_idle_timeout_sec");
-        if (int.TryParse(timeoutStr, out int idleTimeout))
-            IdleTimeoutBox.Value = idleTimeout;
-        else
-            IdleTimeoutBox.Value = 10;
-        UpdateIdleTimeoutHint((int)IdleTimeoutBox.Value);
+        _loadingIdleTimeout = true;
+        try
+        {
+            var timeoutStr = await _api.GetAppSettingAsync("model_idle_timeout_sec");
+            if (int.TryParse(timeoutStr, out int idleTimeout))
+            {
+                IdleTimeoutBox.Value = idleTimeout;
+                UpdateIdleTimeoutHint(idleTimeout);
+            }
+            else
+            {
+                IdleTimeoutBox.Value = double.NaN;
+                IdleTimeoutHint.Text = "Política de inactividad no disponible con esta conexión.";
+            }
+        }
+        finally { _loadingIdleTimeout = false; }
     }
 
     private void DisplayModelConfig(ModelConfig config, bool includeThinking)
@@ -648,7 +659,7 @@ public sealed partial class ModelsPage : Page
                 ConfigInfoBar.Severity = InfoBarSeverity.Warning;
                 ConfigInfoBar.Message = response == null
                     ? "No se pudo consultar el perfil. Comprueba la conexión y vuelve a intentarlo."
-                    : "No hay un perfil probado para este modelo y hardware.";
+                    : "No hay preferencias guardadas para este modelo y conexión.";
             }
             ConfigInfoBar.IsOpen = true;
         }
@@ -690,16 +701,16 @@ public sealed partial class ModelsPage : Page
     private void UpdateIdleTimeoutHint(int secs)
     {
         IdleTimeoutHint.Text = secs == 0
-            ? "El modelo permanecera cargado hasta que cierres la app"
-            : $"El modelo se descargara tras {secs} segundos sin consultas";
+            ? "Sin descarga automática por inactividad en Server."
+            : $"Server descargará el modelo tras {secs} segundos sin consultas.";
     }
 
     private async void OnIdleTimeoutChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_api == null || double.IsNaN(args.NewValue)) return;
+        if (_api == null || _loadingIdleTimeout || !_api.HasScope("system:manage") || double.IsNaN(args.NewValue)) return;
         int secs = (int)args.NewValue;
-        await _api.SetAppSettingAsync("model_idle_timeout_sec", secs.ToString());
-        UpdateIdleTimeoutHint(secs);
+        if(await _api.SetAppSettingAsync("model_idle_timeout_sec", secs.ToString()))UpdateIdleTimeoutHint(secs);
+        else NotificationService.Instance.ShowWarning("No se pudo actualizar la política del servidor.","Modelos");
     }
 
     private async void OnSaveConfig(object sender, RoutedEventArgs e)
@@ -816,32 +827,10 @@ public sealed partial class ModelsPage : Page
         AdvancedSettingsExpander.IsEnabled = false;
         try
         {
-            var previous = await _api.GetModelConfigAsync();
-            var status = await _api.GetModelStatusAsync();
+            var config = await _api.GetModelConfigAsync();
             var tuned = await _api.GetAutoTuneAsync();
-            if (previous == null || status == null || status.ModelConfigured == null || tuned == null ||
-                (status.LlmLoaded && (status.Runtime == null || string.IsNullOrEmpty(status.LlmModel))))
-            {
-                ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                ConfigInfoBar.Message = "No se pudo comprobar la configuración o el estado del modelo. Vuelve a intentarlo.";
-                ConfigInfoBar.IsOpen = true;
-                return;
-            }
-            string? modelPath = null;
-            if (status.LlmLoaded)
-            {
-                var models = await _api.ListModelsAsync();
-                modelPath = models.FirstOrDefault(m => string.Equals(m.Name, status.LlmModel, StringComparison.OrdinalIgnoreCase))?.Path;
-                if (string.IsNullOrEmpty(modelPath))
-                {
-                    ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                    ConfigInfoBar.Message = "No se pudo identificar el modelo cargado. No se cambiaron los ajustes.";
-                    ConfigInfoBar.IsOpen = true;
-                    return;
-                }
-            }
-            // Copia independiente: el estado anterior permite recuperar una carga fallida.
-            var config = System.Text.Json.JsonSerializer.Deserialize<ModelConfig>(System.Text.Json.JsonSerializer.Serialize(previous))!;
+            if (config == null || tuned == null)
+                throw new IOException("No se pudo obtener la estimación de Server; comprueba conexión y permiso system:read.");
             config.NCtx = lowMemory ? Math.Min(tuned.NCtx, 2048) : tuned.NCtx;
             config.NBatch = lowMemory ? Math.Min(tuned.NBatch, 128) : tuned.NBatch;
             config.NUbatch = lowMemory ? Math.Min(tuned.NUbatch > 0 ? tuned.NUbatch : config.NBatch, config.NBatch) : tuned.NUbatch;
@@ -852,95 +841,22 @@ public sealed partial class ModelsPage : Page
             config.OffloadKqv = tuned.OffloadKqv;
             config.CacheTypeK = tuned.CacheTypeK;
             config.CacheTypeV = tuned.CacheTypeV;
-            var (saved, reload, error) = await _api.SetModelConfigAsync(config);
-            if (!saved)
-            {
-                ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                ConfigInfoBar.Message = error ?? "No se pudieron guardar los ajustes.";
-                ConfigInfoBar.IsOpen = true;
-                return;
-            }
-            string? loadWarning = null;
-            if (reload && modelPath != null)
-            {
-                ConfigInfoBar.Severity = InfoBarSeverity.Informational;
-                ConfigInfoBar.Message = "Ajustes guardados. Recargando el modelo...";
-                ConfigInfoBar.IsOpen = true;
-                var (loaded, loadError, warning) = await _api.ChangeModelAsync(modelPath);
-                if (!loaded)
-                {
-                    var dialog = new ContentDialog
-                    {
-                        Title = "No se pudo recargar el modelo",
-                        Content = "Los nuevos ajustes se guardaron, pero la carga falló. ¿Quieres restaurar la configuración anterior y volver a cargar el modelo?",
-                        PrimaryButtonText = "Restaurar configuración",
-                        CloseButtonText = "Ahora no",
-                        XamlRoot = XamlRoot
-                    };
-                    var choice = await dialog.ShowAsync();
-                    if (choice == ContentDialogResult.Primary)
-                    {
-                        var current = await _api.GetModelConfigAsync();
-                        if (current == null || System.Text.Json.JsonSerializer.Serialize(current) != System.Text.Json.JsonSerializer.Serialize(config))
-                        {
-                            ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                            ConfigInfoBar.Message = "Los ajustes cambiaron o no se pudieron comprobar. No se restauraron automáticamente; revisa la configuración actual.";
-                            ConfigInfoBar.IsOpen = true;
-                            return;
-                        }
-                        var (restored, _, restoreError) = await _api.SetModelConfigAsync(previous);
-                        if (restored)
-                        {
-                            var (reloaded, _, _) = await _api.ChangeModelAsync(modelPath);
-                            ConfigInfoBar.Message = reloaded ? "Configuración anterior restaurada y modelo cargado." : "Se restauraron los ajustes, pero no se pudo cargar el modelo. Inténtalo desde la lista.";
-                            ConfigInfoBar.Severity = reloaded ? InfoBarSeverity.Success : InfoBarSeverity.Error;
-                        }
-                        else
-                        {
-                            ConfigInfoBar.Message = restoreError ?? "No se pudieron restaurar los ajustes anteriores.";
-                            ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                        }
-                    }
-                    else
-                    {
-                        ConfigInfoBar.Severity = InfoBarSeverity.Error;
-                        ConfigInfoBar.Message = "Los ajustes nuevos siguen guardados, pero el modelo no se pudo cargar. Puedes volver a intentarlo desde la lista.";
-                    }
-                    ConfigInfoBar.IsOpen = true;
-                    await LoadConfig();
-                    await LoadData();
-                    return;
-                }
-                loadWarning = warning;
-            }
-            await LoadConfig();
-            await LoadData();
-            _isAutoTuned = !lowMemory;
-            ConfigModeText.Text = lowMemory ? "Menor consumo" : "Automático";
-            var hw = tuned.Hardware;
-            string resources = hw?.RamAvailableBytes is long ram && hw.RamTotalBytes is long ramTotal
-                ? $"RAM disponible: {FormatBytes(ram)} de {FormatBytes(ramTotal)}. " : "";
-            if (hw?.GpuFreeBytes is long gpu && hw.GpuTotalBytes is long gpuTotal)
-                resources += $"Memoria GPU libre: {FormatBytes(gpu)} de {FormatBytes(gpuTotal)}. ";
-            HardwareInfoText.Text = resources + (lowMemory
-                ? "Se redujeron el contexto, el lote y la longitud máxima de respuesta."
-                : ModelEstimate.Describe(tuned.Estimate));
-            if (!string.IsNullOrWhiteSpace(loadWarning)) HardwareInfoText.Text += "\n" + loadWarning;
+            DisplayModelConfig(config, includeThinking: false);
+            _isAutoTuned = false;
+            ConfigModeText.Text = lowMemory ? "Sugerencia de menor consumo" : "Sugerencia aproximada";
+            HardwareInfoText.Text = "Estimación aproximada del servidor; no garantiza que el modelo quepa en memoria.";
             HardwareInfoText.Visibility = Visibility.Visible;
-            ConfigInfoBar.Severity = InfoBarSeverity.Success;
-            ConfigInfoBar.Message = modelPath == null
-                ? "Configuración guardada. Se usará cuando se cargue un modelo."
-                : "Configuración aplicada.";
-            ConfigInfoBar.IsOpen = true;
+            ConfigInfoBar.Severity = InfoBarSeverity.Informational;
+            ConfigInfoBar.Message = "Sugerencia preparada. Guarda los parámetros por solicitud y, con permisos administrativos, aplica los recursos en Server.";
         }
-        catch
+        catch (Exception error)
         {
             ConfigInfoBar.Severity = InfoBarSeverity.Error;
-            ConfigInfoBar.Message = "No se pudo confirmar la operación. Comprueba la configuración y el estado del modelo.";
-            ConfigInfoBar.IsOpen = true;
+            ConfigInfoBar.Message = error.Message;
         }
         finally
         {
+            ConfigInfoBar.IsOpen = true;
             _profileBusy = false;
             AutoTuneButton.IsEnabled = true;
             LowMemoryButton.IsEnabled = true;

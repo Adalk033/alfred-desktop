@@ -20,9 +20,7 @@ public sealed class UiPreferences : INotifyPropertyChanged
 {
     public static UiPreferences Instance { get; } = new();
 
-    private static readonly string _filePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Alfred", "preferences.json");
+    private static readonly string _filePath = Path.Combine(ConnectionProfile.DataDirectory, "preferences.dpapi");
     private bool _saveFailureReported;
 
     public static readonly (string Name, string Hex)[] AccentPalette =
@@ -109,7 +107,7 @@ public sealed class UiPreferences : INotifyPropertyChanged
         try
         {
             if (!File.Exists(_filePath)) return;
-            var json = File.ReadAllText(_filePath);
+            var json = System.Text.Encoding.UTF8.GetString(OsSecrets.Unprotect(File.ReadAllBytes(_filePath)));
             var data = JsonSerializer.Deserialize<PrefsData>(json);
             if (data == null) return;
 
@@ -142,8 +140,7 @@ public sealed class UiPreferences : INotifyPropertyChanged
                 QuickPrompts = QuickPrompts,
                 PinnedConversations = PinnedConversations,
             };
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(temporaryPath, _filePath, overwrite: true);
+            OsSecrets.Write(_filePath, JsonSerializer.SerializeToUtf8Bytes(data, new JsonSerializerOptions { WriteIndented = true }));
             _saveFailureReported = false;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

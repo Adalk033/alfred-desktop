@@ -37,6 +37,8 @@ public sealed partial class SettingsPage : Page
         LoadUiPreferences();
         await LoadEncryptionStatus();
         await LoadAllSettings();
+        LoadConnection();
+        await RefreshApiKeys();
     }
 
     // ========================================================================
@@ -242,10 +244,10 @@ public sealed partial class SettingsPage : Page
         _isLoadingEncryption = true;
         EncryptionToggle.IsOn = status.Enabled;
         _isLoadingEncryption = false;
-        _encryptionCanChange = status.Supported == true && (status.Status is "ready" or "disabled");
+        _encryptionCanChange = false; // Client store always uses user-scoped DPAPI.
         EncryptionStatusText.Text = status.Status switch
         {
-            "ready" => "Cifrado activado y clave disponible.",
+            "ready" => "Almacén local protegido con DPAPI del usuario Windows.",
             "disabled" => "Cifrado desactivado para registros nuevos.",
             "missing_key" => "Protección configurada, pero falta la clave. El cifrado no está disponible.",
             "invalid_key" => "Protección configurada, pero la clave no es válida. El cifrado no está disponible.",

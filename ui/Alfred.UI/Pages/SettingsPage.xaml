@@ -14,6 +14,46 @@
                    FontSize="{x:Bind Prefs.PageTitleFontSize, Mode=OneWay}"
                    FontWeight="Bold" />
 
+        <Expander Header="Conexión a Alfred Server" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="10">
+                <ComboBox x:Name="ConnectionProfiles" Header="Perfil" DisplayMemberPath="Name" SelectionChanged="OnConnectionProfileSelected" />
+                <TextBox x:Name="ConnectionName" Header="Nombre del perfil" />
+                <TextBox x:Name="ConnectionUrl" Header="Base URL" PlaceholderText="http://127.0.0.1:8080/v1" />
+                <PasswordBox x:Name="ConnectionKey" Header="Clave de este cliente" PlaceholderText="Vacío conserva la clave guardada" />
+                <TextBox x:Name="ConnectionModel" Header="ID del modelo" PlaceholderText="local/…" />
+                <NumberBox x:Name="ConnectionTimeout" Header="Tiempo máximo por consulta (segundos)" Minimum="1" Maximum="3600" Value="180" />
+                <ToggleSwitch x:Name="ConnectionAutoStart" Header="Iniciar un Server instalado si localhost no responde" />
+                <TextBox x:Name="ConnectionExecutable" Header="Ejecutable local de Server (opcional)" />
+                <TextBox x:Name="ConnectionConfig" Header="Archivo de configuración de Server (opcional)" />
+                <TextBlock Text="Remoto requiere HTTPS confiable. Cambiar de perfil abre un chat nuevo. Cerrar Desktop conserva el servidor compartido." TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Guardar y conectar" Click="OnSaveConnection" />
+                    <Button Content="Nuevo perfil" Click="OnNewConnection" />
+                </StackPanel>
+                <TextBlock x:Name="ConnectionMessage" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Expander>
+        <Expander x:Name="ApiKeysPanel" Header="Claves de acceso del servidor" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+            <StackPanel Spacing="10">
+                <TextBox x:Name="NewKeyName" Header="Nombre del cliente" PlaceholderText="Alfred CLI" />
+                <TextBox x:Name="NewKeyScopes" Header="Permisos" Text="inference:execute,models:read,usage:read" />
+                <TextBox x:Name="NewKeyModels" Header="Modelos permitidos" Text="*" />
+                <Button Content="Crear clave" Click="OnCreateApiKey" />
+                <Button Content="Actualizar lista" Click="OnRefreshApiKeys" />
+                <ListView x:Name="ApiKeysList" SelectionMode="None">
+                    <ListView.ItemTemplate><DataTemplate>
+                        <StackPanel Spacing="6" Margin="0,4">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Rotar" Tag="{Binding Id}" Click="OnRotateApiKey" />
+                                <Button Content="Revocar" Tag="{Binding Id}" Click="OnRevokeApiKey" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate></ListView.ItemTemplate>
+                </ListView>
+                <TextBlock x:Name="ApiKeyMessage" TextWrapping="Wrap" />
+            </StackPanel>
+        </Expander>
         <Expander Header="General" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
             <ComboBox x:Name="SendShortcutCombo" Header="Enviar mensajes del chat con" SelectionChanged="OnSendShortcutChanged">
                 <ComboBoxItem Content="Enter" />

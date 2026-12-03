@@ -1,8 +1,9 @@
 #Requires -Version 5.1
 [CmdletBinding()]
-param([string]$VisualStudioRoot='H:\ProgramData\Microsoft\Microsoft_Visual_Studio\18\Community',[switch]$NoRestore)
+param([string]$VisualStudioRoot='H:\ProgramData\Microsoft\Microsoft_Visual_Studio\18\Community',[switch]$NoRestore,[switch]$WithoutPdf)
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
+if(-not $WithoutPdf){& (Join-Path $PSScriptRoot 'fetch-pdfium.ps1')}
 $shell=Join-Path $VisualStudioRoot 'Common7/Tools/Launch-VsDevShell.ps1'
 if(-not (Test-Path -LiteralPath $shell)){throw 'Configure VisualStudioRoot for the installed toolchain.'}
 & $shell -Arch amd64 -HostArch amd64 -SkipAutomaticLocation

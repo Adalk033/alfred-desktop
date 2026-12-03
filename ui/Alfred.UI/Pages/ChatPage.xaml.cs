@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Alfred.UI.Models;
+using System.Text.Json;
 using Alfred.UI.Services;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -642,6 +643,10 @@ public sealed partial class ChatPage : Page
             _conversationRevision = response?.Revision;
             variant.Pending = false;
             variant.TimeMs = response?.TimeMs ?? 0;
+            variant.GeneratedTokens = response?.Metrics.ValueKind == JsonValueKind.Object
+                && response.Metrics.TryGetProperty("tokens_generated", out var generated)
+                && generated.ValueKind == JsonValueKind.Number
+                && generated.TryGetInt32(out int generatedCount) ? generatedCount : null;
             variant.FromCache = response?.FromCache ?? false;
             variant.Cancelled = status == "cancelled";
             bool completed = status == "completed" && response?.Revision != null;
@@ -1352,11 +1357,10 @@ public sealed partial class ChatPage : Page
                 string meta = variant.TimeMs >= 1000 ? $"{variant.TimeMs / 1000.0:F1}s" : $"{variant.TimeMs:F0}ms";
                 if (variant.FromCache)
                     meta += " · cache";
-                else if (variant.TimeMs > 200)
+                else if (variant.GeneratedTokens is int generatedTokens)
                 {
-                    int approxTokens = Math.Max(1, mainText.Length / 4);
-                    double tps = approxTokens / (variant.TimeMs / 1000.0);
-                    meta += $" · ~{tps:F1} tok/s";
+                    double tps = generatedTokens / (variant.TimeMs / 1000.0);
+                    meta += $" · {generatedTokens} tokens · {tps:F1} tok/s HTTP";
                 }
                 stack.Children.Add(new TextBlock
                 {
@@ -2220,6 +2224,7 @@ public sealed partial class ChatPage : Page
         public bool StructuredResponse { get; set; }
         public string? ReasoningText { get; set; }
         public double TimeMs { get; set; }
+        public int? GeneratedTokens { get; set; }
         public bool FromCache { get; set; }
         public bool Cancelled { get; set; }
         public bool Pending { get; set; }

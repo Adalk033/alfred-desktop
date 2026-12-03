@@ -1,0 +1,1 @@
+PASS: read-only snapshot, DPAPI export, idempotency, backup verification and zero model copies

@@ -99,7 +99,7 @@
                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
                                            FontSize="{Binding BodyFontSize, Source={StaticResource Prefs}}"
                                            TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding UpdatedAt}"
+                                <TextBlock Text="{Binding DisplayUpdatedAt}"
                                            FontSize="{Binding TinyFontSize, Source={StaticResource Prefs}}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>

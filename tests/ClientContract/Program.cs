@@ -1,0 +1,173 @@
+using Alfred.UI.Models;
+using Alfred.UI.Services;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+static void Check(bool value, string message) { if (!value) throw new Exception(message); }
+static byte[] Envelope(string value, byte[] key)
+{
+    byte[] nonce = RandomNumberGenerator.GetBytes(12), plaintext = Encoding.UTF8.GetBytes(value), ciphertext = new byte[plaintext.Length], tag = new byte[16];
+    using var aes = new AesGcm(key, 16); aes.Encrypt(nonce, plaintext, ciphertext, tag); return [.. nonce, .. ciphertext, .. tag];
+}
+var results = new List<object>();
+byte[] PdfFixture()
+{
+    string stream = "BT /F1 12 Tf 72 720 Td (Alfred client PDF fixture) Tj ET";
+    string[] objects = ["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Length "+stream.Length+" >>\nstream\n"+stream+"\nendstream"];
+    var text = new StringBuilder("%PDF-1.4\n"); var offsets = new List<int>();
+    for (int i = 0; i < objects.Length; ++i) { offsets.Add(text.Length); text.Append($"{i + 1} 0 obj\n{objects[i]}\nendobj\n"); }
+    int xref = text.Length; text.Append("xref\n0 6\n0000000000 65535 f \n");
+    foreach (int offset in offsets) text.Append(offset.ToString("D10") + " 00000 n \n");
+    text.Append($"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"); return Encoding.ASCII.GetBytes(text.ToString());
+}
+async Task Case(string name, Func<Task> action)
+{
+    try { await action(); results.Add(new { test = name, status = "PASS" }); }
+    catch (Exception error) { results.Add(new { test = name, status = "FAIL", error = error.Message }); }
+}
+if (args.Length == 0 || args[0] == "unit")
+{
+    string root = Path.Combine(Path.GetTempPath(), "alfred-desktop-contract-" + Guid.NewGuid().ToString("N"));
+    Environment.SetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR", root);
+    Environment.SetEnvironmentVariable("ALFRED_API_KEY", null);
+    await Case("user-dpapi-and-profile-secret-isolation", () =>
+    {
+        var first = new ConnectionProfile { Name = "first", BaseUrl = "http://127.0.0.1:8080/v1", Model = "local/fixture" };
+        var second = new ConnectionProfile { Name = "second", BaseUrl = "https://example.invalid/v1" };
+        first.SetKey("fixture-first-secret"); first.Save(); second.SetKey("fixture-second-secret"); second.Save();
+        Check(first.GetKey() == "fixture-first-secret" && second.GetKey() == "fixture-second-secret", "Keys crossed profiles");
+        var redirected = new ConnectionProfile { Id = first.Id, BaseUrl = "https://another.example.invalid/v1" };
+        bool credentialDenied = false;
+        try { _ = redirected.GetKey(); } catch (ArgumentException) { credentialDenied = true; }
+        Check(credentialDenied, "Stored key followed a changed server URL");
+        bool invalidDenied = false;
+        try { new ConnectionProfile { Id = first.Id, Name = "", BaseUrl = first.BaseUrl }.SetKey("invalid-replacement"); }
+        catch (ArgumentException) { invalidDenied = true; }
+        Check(invalidDenied && first.GetKey() == "fixture-first-secret", "Invalid profile overwrote an existing credential");
+        Check(!File.ReadAllText(Path.Combine(root, "profiles.json")).Contains("secret"), "Plaintext profile key");
+        Check(first.ServerRoot.AbsolutePath == "/", "v1 normalization");
+        bool denied = false; try { _ = new ConnectionProfile { BaseUrl = "http://192.0.2.1/v1" }.ServerRoot; } catch (ArgumentException) { denied = true; }
+        Check(denied, "Remote cleartext allowed"); return Task.CompletedTask;
+    });
+    await Case("legacy-aes-gcm-history-memory-and-idempotent-import", () =>
+    {
+        string legacy = Path.Combine(root, "legacy"); OsSecrets.SecureDirectory(legacy); byte[] key = RandomNumberGenerator.GetBytes(32);
+        string identity = new string('a', 64);
+        var import = new JsonObject
+        {
+            ["schema_version"] = 1,
+            ["tables"] = new JsonObject
+            {
+                ["conversation_threads"] = new JsonArray(new JsonObject { ["id"] = "legacy-thread", ["title"] = "legacy", ["revision"] = 7, ["created_at"] = "2026-01-01", ["updated_at"] = "2026-01-01" }),
+                ["conversation_messages"] = new JsonArray(new JsonObject { ["id"] = 1, ["conversation_id"] = "legacy-thread", ["role"] = "user", ["content"] = Convert.ToBase64String(Envelope("private legacy message", key)), ["content_format"] = 2 }),
+                ["memory"] = new JsonArray(new JsonObject { ["key"] = "fixture", ["value"] = Convert.ToBase64String(Envelope("private memory", key)), ["value_format"] = 2 })
+            }
+        };
+        File.WriteAllBytes(Path.Combine(legacy, identity + ".key.dpapi"), OsSecrets.Protect(key));
+        File.WriteAllBytes(Path.Combine(legacy, "import-" + identity + ".dpapi"), OsSecrets.Protect(Encoding.UTF8.GetBytes(import.ToJsonString())));
+        var first = new ClientStore(); var second = new ClientStore();
+        Check(first.Read(state => state.Conversations["legacy-thread"].Messages.Single().Content) == "private legacy message", "Legacy decrypt failed");
+        Check(second.Read(state => state.Memory["fixture"]) == "private memory", "Memory not client-owned");
+        Check(second.Read(state => state.Imported.Count) == 1, "Duplicate import"); return Task.CompletedTask;
+    });
+    await Case("local-history-revision-search-edit-delete-and-protection", async () =>
+    {
+        using var api = new AlfredApiClient(new ConnectionProfile()); var thread = await api.CreateConversationAsync("fixture title");
+        Check(thread != null, "No conversation"); Check(await api.AddMessageAsync(thread!.Id, "user", "private fixture message"), "Add failed");
+        var detail = await api.GetConversationAsync(thread.Id); Check(detail?.Revision == 1, "Revision did not advance");
+        Check((await api.ReplaceConversationMessagesAsync(thread.Id, 0, [])).Status == 409, "Missing optimistic lock");
+        Check((await api.SearchConversationsAsync("private fixture")).Any(item => item.Id == thread.Id), "Search failed");
+        Check((await api.ReplaceConversationMessagesAsync(thread.Id, 1, [new HistoryMessage { Role = "user", Content = "edited" }])).Revision == 2, "Replacement revision failed");
+        Check(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(root, "client-store.dpapi"))).Contains("private"), "Plaintext history");
+        Check(await api.DeleteConversationAsync(thread.Id), "Delete failed");
+    });
+    await Case("local-pdfium-document-extraction-without-server", () =>
+    {
+        var result = LocalPdfExtractor.Extract("fixture.pdf", PdfFixture(), true);
+        Check(result?.Pages == 1 && result.Text.Contains("Alfred client PDF fixture") && result.Chunks.Count == 1, "PDF text lost");
+        Check(result!.TotalTokens == null, "Fabricated local tokenizer count"); return Task.CompletedTask;
+    });
+    await Case("corrupt-legacy-encryption-preserves-store-atomically", () =>
+    {
+        string path = Path.Combine(root, "client-store.dpapi"), legacy = Path.Combine(root, "legacy"), id = new string('b', 64);
+        string before = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+        byte[] key = RandomNumberGenerator.GetBytes(32), envelope = Envelope("invalid fixture", key); envelope[12] ^= 1;
+        var import = new JsonObject { ["tables"] = new JsonObject { ["memory"] = new JsonArray(new JsonObject { ["key"] = "invalid", ["value_format"] = 2, ["value"] = Convert.ToBase64String(envelope) }) } };
+        string file = Path.Combine(legacy, "import-" + id + ".dpapi");
+        File.WriteAllBytes(file, OsSecrets.Protect(Encoding.UTF8.GetBytes(import.ToJsonString())));
+        File.WriteAllBytes(Path.Combine(legacy, id + ".key.dpapi"), OsSecrets.Protect(key));
+        bool denied = false; try { _ = new ClientStore(); } catch (CryptographicException) { denied = true; }
+        Check(denied && before == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))), "Failed import changed user data");
+        File.Delete(file); return Task.CompletedTask;
+    });
+}
+else if (args[0] == "inspect-migration")
+{
+    var store = new ClientStore();
+    var summary = store.Read(state => new
+    {
+        imports = state.Imported.Count,
+        conversations = state.Conversations.Count,
+        messages = state.Conversations.Values.Sum(conversation => conversation.Messages.Count),
+        memory = state.Memory.Count,
+        settings = state.UserSettings.Count
+    });
+    Check(summary.imports > 0, "No imported snapshot"); Console.WriteLine(JsonSerializer.Serialize(summary)); return 0;
+}
+else if (args[0] == "prepare-ui")
+{
+    var profile = new ConnectionProfile
+    {
+        Name = "QA visual",
+        BaseUrl = Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!,
+        Model = Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL")!
+    };
+    profile.SetKey(Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")!); profile.Save();
+    using var api = new AlfredApiClient(profile);
+    var conversation = await api.CreateConversationAsync("Prueba de migración");
+    await api.AddMessageAsync(conversation!.Id, "user", "Hola, esta conversación es una fixture de pruebas.");
+    await api.AddMessageAsync(conversation.Id, "assistant", "Historial local de prueba conservado.");
+    Console.WriteLine("Prepared isolated visual QA profile."); return 0;
+}
+else if (args[0] == "live")
+{
+    string root = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated data directory required");
+    string url = Environment.GetEnvironmentVariable("ALFRED_TEST_URL") ?? throw new Exception("Test URL required");
+    string key = Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY") ?? throw new Exception("Desktop test key required");
+    string model = Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL") ?? throw new Exception("Test model required");
+    var profile = new ConnectionProfile { Name = "isolated-live", BaseUrl = url, Model = model, TimeoutSeconds = 240 }; profile.SetKey(key); profile.Save();
+    using var api = new AlfredApiClient(profile);
+    await Case("same-production-client-auth-and-model-catalog", async () =>
+    { Check(await api.RefreshSessionAsync(), "Session denied"); Check((await api.ListModelsAsync()).Any(item => item.Name == model), "Model missing"); });
+    await Case("inference-key-sees-server-defaults-and-resources", async () =>
+    {
+        var catalog = await api.AdminAsync("v1/models/" + string.Join('/', model.Split('/').Select(Uri.EscapeDataString)));
+        var config = await api.GetModelConfigAsync();
+        Check(config?.NCtx == catalog["alfred"]!["configured_resources"]!["n_ctx"]!.GetValue<int>(), "Server context hidden behind admin scope");
+        Check(config?.MaxTokens == catalog["alfred"]!["defaults"]!["max_tokens"]!.GetValue<int>(), "Server sampling defaults lost");
+    });
+    await Case("http-sse-parameters-history-and-real-usage", async () =>
+    {
+        int serverContext = (await api.GetModelConfigAsync())!.NCtx;
+        await api.SetModelConfigAsync(new ModelConfig { Temperature = 0, TopP = 1, TopK = 0, MinP = 0, MaxTokens = 64, Seed = 0, ThinkingEnabled = false });
+        var effective = await api.GetModelConfigAsync();
+        Check(effective?.MaxTokens == 64 && effective.Seed == 0 && effective.NCtx == serverContext, "Client preferences overwrote server resources");
+        await api.SetUserSettingAsync("assistant_name", "DesktopFixture");
+        var thread = await api.CreateConversationAsync("cross-client"); string streamed = "";
+        var result = await api.SendQueryStreamingAsync("Reply with a short greeting.", thread!.Id, null, _ => { }, part => streamed += part, CancellationToken.None, 0);
+        Check(result.Status is "completed" or "truncated", result.ErrorCode + ": " + result.ErrorMessage);
+        Check(result.Answer == streamed && result.UserTurnSaved == true, "Streaming/history mismatch");
+        Check(result.Metrics.GetProperty("tokens_prompt").GetInt32() > 0, "No real tokenizer usage");
+        var detail = await api.GetConversationAsync(thread.Id); Check(detail?.Messages.Count == 2 && detail.Revision == 2, "History not local");
+        var count = await api.GetTokenBudgetAsync(thread.Id, "Next draft"); Check(count?.TokenizerDisponible == true, "Exact token preflight unavailable");
+        Check(count!.TotalTokensUsados > 0, "No exact token count");
+    });
+    await Case("client-close-preserves-shared-server", async () =>
+    { using (var monitor = new BackendProcessManager(api)) { Check(await monitor.StartAsync(), "Connection monitor failed"); await monitor.StopAsync(); } Check(await api.IsHealthyAsync(), "Client stopped shared server"); });
+}
+Console.WriteLine(JsonSerializer.Serialize(new { cases = results }, new JsonSerializerOptions { WriteIndented = true }));
+return results.Any(item => JsonSerializer.Serialize(item).Contains("\"FAIL\"")) ? 1 : 0;

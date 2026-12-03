@@ -21,7 +21,6 @@ public sealed partial class MainWindow : Window
 
     private readonly BackendProcessManager _backend;
     private readonly AlfredApiClient _api;
-    private readonly ApiConnectionRegistration _apiConnection;
     private readonly DispatcherTimer _healthTimer;
     private readonly DispatcherTimer _tokenTimer;
     private bool _suppressNavigation;
@@ -52,7 +51,7 @@ public sealed partial class MainWindow : Window
             new Microsoft.UI.Xaml.Input.KeyEventHandler(OnRootKeyDown),
             handledEventsToo: true);
 
-        Title = "Alfred - Asistente IA Local";
+        Title = "Alfred Desktop";
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
@@ -61,15 +60,14 @@ public sealed partial class MainWindow : Window
         if (System.IO.File.Exists(iconPath))
             AppWindow.SetIcon(iconPath);
 
-        // Token de sesion aleatorio compartido: se pasa al backend por CLI y
-        // viaja en cada peticion como X-Alfred-Token. Sin esto, cualquier
-        // pagina web local podria invocar la API (CSRF).
-        string authToken = Convert.ToHexString(
-            System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
-        _apiConnection = new ApiConnectionRegistration(
-            authToken, "http://127.0.0.1:8000");
-        _api = new AlfredApiClient(authToken: authToken);
-        _backend = new BackendProcessManager(authToken: authToken);
+        _api = new AlfredApiClient();
+        _backend = new BackendProcessManager(_api);
+        _api.ConnectionChanged += (_,_) => DispatcherQueue.TryEnqueue(async () => {
+            if(_windowClosed)return;
+            ++_backendGeneration;await _backend.StopAsync();
+            ContentFrame.Navigate(typeof(ChatPage),_api);
+            await _backend.StartAsync();
+        });
         _backend.StatusChanged += OnBackendStatusChanged;
 
         // Suscribir al servicio global de notificaciones
@@ -122,7 +120,7 @@ public sealed partial class MainWindow : Window
                 bool modelChanged = loaded != _hasLoadedModel || modelName != ModelName.Text || state != _modelState;
                 _hasLoadedModel = loaded;
                 ModelName.Text = modelName;
-                UnloadModelButton.Visibility = loaded ? Visibility.Visible : Visibility.Collapsed;
+                UnloadModelButton.Visibility = loaded && _api.HasScope("models:manage") ? Visibility.Visible : Visibility.Collapsed;
                 _modelState = state;
                 UpdateModelStateDot(loaded, state);
                 UpdateTokenMeterVisibility();
@@ -322,7 +320,7 @@ public sealed partial class MainWindow : Window
     // ========================================================================
     private void UpdateTokenMeterVisibility()
     {
-        var visibility = _hasLoadedModel && ContentFrame.Content is ChatPage
+        var visibility = _api.Profile.Model.Length > 0 && ContentFrame.Content is ChatPage
             ? Visibility.Visible : Visibility.Collapsed;
         if (TokenMeterPanel.Visibility == visibility) return;
 
@@ -379,7 +377,7 @@ public sealed partial class MainWindow : Window
                     || budget.TokenizerDisponible == false
                     || (budget.TokenizerDisponible == null && budget.TotalTokensUsados == 0))
                 {
-                    ResetTokenMeter("Sin estimación");
+                    ResetTokenMeter("Conteo no disponible");
                     return;
                 }
 
@@ -389,12 +387,12 @@ public sealed partial class MainWindow : Window
                 double percent = 100.0 * used / capacity;
                 TokenMeterBar.Maximum = capacity;
                 TokenMeterBar.Value = Math.Min(used, capacity);
-                TokenMeterText.Text = $"≈ {used:N0} / {capacity:N0}";
+                TokenMeterText.Text = $"{used:N0} / {capacity:N0}";
 
-                var description = $"Contexto estimado para el próximo mensaje: {used:N0} de {capacity:N0} tokens ({percent:0.#} %).\n"
+                var description = $"Conteo del borrador con el tokenizer del servidor: {used:N0} de {capacity:N0} tokens ({percent:0.#} %).\n"
                     + $"Reserva configurada para la respuesta: {reserved:N0} tokens.";
                 if ((long)used + reserved > capacity)
-                    description += "\nEl uso estimado y la reserva superan el límite del contexto.";
+                    description += "\nEl uso del borrador y la reserva superan el límite del contexto.";
                 ToolTipService.SetToolTip(TokenMeterPanel, description);
                 AutomationProperties.SetHelpText(TokenMeterBar, description);
 
@@ -422,7 +420,7 @@ public sealed partial class MainWindow : Window
         if (healthy)
         {
             _healthFailuresConsecutive = 0;
-            UpdateStatus("API lista", Colors.LimeGreen);
+            UpdateStatus(_api.ConnectionLabel, Colors.LimeGreen);
             await LoadModelInfo();
         }
         else if (++_healthFailuresConsecutive >= 2)
@@ -450,7 +448,7 @@ public sealed partial class MainWindow : Window
             {
                 if (status != "running" && _healthTimer.IsEnabled) return;
                 _healthFailuresConsecutive = 0;
-                UpdateStatus("API lista", Colors.LimeGreen);
+                UpdateStatus(_api.ConnectionLabel, Colors.LimeGreen);
                 _healthTimer.Start();
                 await LoadModelInfo();
                 return;
@@ -667,6 +665,5 @@ public sealed partial class MainWindow : Window
         NotificationService.Instance.NotificationRequested -= OnNotificationRequested;
         _backend.Dispose();
         _api.Dispose();
-        _apiConnection.Dispose();
     }
 }

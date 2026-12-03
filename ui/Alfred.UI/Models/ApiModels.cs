@@ -119,6 +119,7 @@ public sealed class QueryResponse
 
 public sealed class ConversationThread
 {
+    [JsonIgnore] public string DisplayUpdatedAt => DateTimeOffset.TryParse(UpdatedAt,out var time) ? time.ToLocalTime().ToString("g") : UpdatedAt;
     [JsonPropertyName("id")]
     public string Id { get; set; } = "";
 
@@ -185,6 +186,7 @@ public sealed class ConversationQueryRequest
 
 public sealed class ModelInfo
 {
+    [JsonIgnore] public bool CanDelete {get;set;}
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";
 
@@ -581,7 +583,7 @@ public sealed class PdfExtractResponse
     public int Pages { get; set; }
 
     [JsonPropertyName("total_tokens")]
-    public int TotalTokens { get; set; }
+    public int? TotalTokens { get; set; }
 
     [JsonPropertyName("text")]
     public string Text { get; set; } = "";

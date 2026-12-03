@@ -37,7 +37,7 @@ def migrate(database,target,key_file=None,preferences=None):
             for table in tables:
                 if table in existing:payload['tables'][table]=[dict(row) for row in backup.execute('SELECT * FROM "'+table+'" ORDER BY rowid')]
         if preferences:
-            payload['ui_preferences']=json.loads(preferences.read_text(encoding='utf8-sig'))
+            payload['ui_preferences']=json.loads(preferences.read_text(encoding='utf-8-sig'))
         serialized=json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()
         identity=hashlib.sha256(serialized).hexdigest()
         manifest_path=legacy/'manifest.json'
@@ -57,6 +57,8 @@ def migrate(database,target,key_file=None,preferences=None):
         backup_name=identity+'.db';import_name='import-'+identity+'.dpapi'
         if not (legacy/backup_name).exists():snapshot.replace(legacy/backup_name)
         (legacy/import_name).write_bytes(protect(serialized))
+        if 'ui_preferences' in payload and not (target/'preferences.dpapi').exists():
+            (target/'preferences.dpapi').write_bytes(protect(json.dumps(payload['ui_preferences'],ensure_ascii=False).encode()))
         manifest['imports'].append({'id':identity,'backup':backup_name,'backup_sha256':hashlib.sha256((legacy/backup_name).read_bytes()).hexdigest(),
             'import':import_name,'row_counts':{name:len(rows) for name,rows in payload['tables'].items()}})
         temporary_manifest=legacy/'manifest.tmp';temporary_manifest.write_text(json.dumps(manifest,indent=2),encoding='utf8');temporary_manifest.replace(manifest_path)

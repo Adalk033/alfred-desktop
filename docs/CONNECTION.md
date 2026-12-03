@@ -1,0 +1,15 @@
+# Conexión y datos de Desktop 1.0
+
+Server 1.0 debe estar instalado y configurado separadamente. En Configuración → Conexión guarda nombre, URL (`http://127.0.0.1:8080/v1` local, HTTPS confiable en remoto), modelo, timeout y clave API. La clave se cifra con DPAPI del usuario, vinculada a la URL del servidor; cambiar URL exige una clave para la nueva conexión. `profiles.json` no contiene secretos. No hay registro automático ni token compartido con CLI.
+
+Usa `models:read,inference:execute` para conversar. Los controles administrativos requieren sus scopes: `models:manage/download/delete`, `system:read/manage` y `keys:manage`. Server valida cada acción. El catálogo muestra IDs, no rutas locales de pesos. Importar un archivo exige que la ruta exista en el servidor y esté bajo una raíz aprobada; un archivo elegido en otro equipo no se sube automáticamente. Eliminar desde Desktop quita el registro y preserva los pesos originales.
+
+Cada perfil conserva servidor/modelo explícitos. Preferencias de sampling se guardan por URL/modelo y se envían por request; no cambian defaults globales. El botón de recursos administrativos cambia configuración del modelo para su próxima carga. Las estimaciones de memoria son aproximadas y están identificadas como tales. El contador de tokens solo muestra conteo exacto cuando el modelo está residente e inactivo; de otro modo indica que no está disponible. Las métricas visibles usan tokens reales y duración HTTP, separadas del throughput de decode del motor.
+
+Las descargas HF son jobs de Server: consultar catálogo, bytes reales, pausar, reanudar y cancelar. Si el tamaño es desconocido el progreso es indeterminado. Cerrar la página o Desktop detiene el seguimiento local, sin cancelar un job del servidor. El timeout de inactividad es una política persistente de Server; 0 lo desactiva y nunca interrumpe una generación activa.
+
+El inicio opcional requiere habilitarlo expresamente y dar rutas absolutas a un `alfred-server` instalado y su configuración. Solo funciona para loopback; perfiles remotos nunca inician procesos locales. Cerrar Desktop desconecta el cliente y deja el servidor vivo.
+
+Datos nuevos en `%APPDATA%/AlfredDesktop` (o `ALFRED_DESKTOP_DATA_DIR` absoluto): historial/memoria y preferencias cifrados con DPAPI y ACL del usuario/SYSTEM; claves en `credentials/`. DPAPI no es portable entre usuarios/equipos. `ALFRED_BASE_URL`, `ALFRED_MODEL` y `ALFRED_API_KEY` son overrides efímeros útiles para pruebas; no se escriben en perfiles. La migración se describe en MIGRATION.md y preserva el origen. La copia real validada durante desarrollo se creó en `out/migrated-profile`; no se activó ni se sobrescribió el perfil original.
+
+PDFium extrae texto localmente y solo el texto adjuntado se añade al request. El renderizado y el historial no dependen de endpoints privados del servidor antiguo. Una cancelación cierra la solicitud SSE; errores, falta de `[DONE]` y `length` se muestran explícitamente. Server no ejecuta herramientas. OpenRouter sigue aplazado.

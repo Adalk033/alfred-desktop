@@ -1,0 +1,13 @@
+# QA de migración — 2026-12-03
+
+Se compiló Desktop .NET 11 x64 independiente, sin fuentes del motor/Server. El contrato ejecutable enlaza los servicios de producción, no un transporte de prueba. Los resultados locales están en `evidence/phase11-client-unit-complete.json` (5/5): DPAPI y credenciales vinculadas a conexión, importación AES-GCM e idempotencia, historial/revisiones/búsqueda/edición/borrado, extracción PDFium sin Server y rollback atómico ante cifrado corrupto. `phase11-migration-tests.txt` valida snapshot SQLite solo lectura, BOM, DPAPI, backup, idempotencia y cero copias de modelos.
+
+La copia real aislada conservó 60 conversaciones, 122 mensajes y 7 ajustes. SHA-256 original sin cambios y cero modelos copiados; `phase11-real-profile-verification.json` y `phase11-real-profile-inspect.json`. La copia no se activó como perfil de producción. El original y la clave correspondiente permanecen como rollback.
+
+QA visual realizada sobre un perfil temporal con una clave de prueba y conversaciones sintéticas: ventana «Alfred Desktop», chat, selector de modelo, catálogo, configuración de conexión (PasswordBox vacío), metadatos administrativos de claves y listado de historial. Se envió «Responde brevemente en español: hola.» y se recibió «Hola. ¿En qué puedo ayudarte?» por SSE. La captura mostró conteo de contexto 119/4096 y respuesta en 3,3 s. No se crearon/revocaron claves mediante automatización visual; esa operación se valida por contrato HTTP.
+
+Hallazgos corregidos: identidad del ejecutable separada de la app antigua, bienvenida válida para conexión remota, fechas legibles, tamaños redondeados, métricas basadas en tokens reales (sin fallback por caracteres), contador disponible para claves de inferencia, defaults públicos sin requerir administración y recursos actuales separados de preferencias. Las recomendaciones automáticas preparan un borrador aproximado y la lectura de política de inactividad no escribe cambios. Estos cambios se recompilaron; las capturas previas no se presentan como capturas de una versión posterior.
+
+Se cerró únicamente la ventana de prueba. El helper verificó que el Server compartido seguía saludable antes de terminar su proceso aislado; `phase11-ui-qa.json`. Ninguna prueba usa conversaciones privadas para prompting o screenshots. `tests/ui_session.py` en Server permite repetir la sesión con rutas explícitas a ejecutables y contrato del cliente.
+
+No hubo segundo host/TLS remoto. La guía de Server incluye prueba reproducible y limitación explícita. No se añadió instalador ni se activó OpenRouter. Los contratos y evidencia cruzada están en Server; en Desktop la fuente del contrato público se conserva como snapshot `contracts/openapi-v1.json`.

@@ -32,6 +32,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <TextBlock Grid.Row="0" Text="Modelos GGUF"
@@ -62,7 +63,7 @@
             </Border>
 
             <!-- Buscar y descargar modelo desde HuggingFace -->
-            <Border Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            <Border x:Name="ModelAdministrationPanel" Grid.Row="2" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     CornerRadius="8" Padding="16,12" Margin="0,0,0,20">
                 <StackPanel Spacing="10">
                     <StackPanel.Resources>
@@ -88,7 +89,7 @@
                     </StackPanel.Resources>
                     <TextBlock Text="Elige cómo configurar Alfred" FontWeight="SemiBold" FontSize="16" />
                     <TextBlock Text="Puedes importar un GGUF de tu equipo o elegir una de estas opciones. Verás los detalles antes de descargar." TextWrapping="Wrap" />
-                    <Button Content="Importar modelo local" Click="OnImportGgufFile" />
+                    <Button x:Name="StarterImportButton" Content="Importar modelo local" Click="OnImportGgufFile" />
                     <ComboBox x:Name="StarterModelCombo" Header="Opciones para empezar" DisplayMemberPath="Label"
                               SelectionChanged="OnStarterModelSelected" HorizontalAlignment="Stretch" />
                     <TextBlock x:Name="StarterDetails" TextWrapping="Wrap" />
@@ -194,7 +195,9 @@
                     </StackPanel>
 
                     <Button x:Name="ImportModelButton" Content="Importar GGUF" Click="OnImportGgufFile" />
-                    <TextBlock Text="Elige un archivo GGUF completo de tu equipo. Los modelos divididos en fragmentos no se admiten en este flujo."
+                    <TextBox x:Name="ServerImportPath" Header="Importar una ruta aprobada del servidor" PlaceholderText="Ruta absoluta de un GGUF en el servidor" />
+                    <Button x:Name="ServerImportButton" Content="Registrar ruta del servidor" Click="OnServerImport" />
+                    <TextBlock Text="La importación registra archivos en sitio. En remoto, indica una ruta del servidor; no se suben ni copian pesos desde Desktop."
                                TextWrapping="Wrap" FontSize="11"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
@@ -216,7 +219,7 @@
 
             <!-- Lista de modelos disponibles en disco -->
             <StackPanel Grid.Row="3" Spacing="8" Margin="0,0,0,8">
-                <TextBlock Text="Modelos disponibles en disco" FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="Modelos del servidor" FontWeight="SemiBold" FontSize="16" />
             </StackPanel>
 
             <ListView x:Name="ModelListView" Grid.Row="4" SelectionMode="None">
@@ -256,6 +259,7 @@
                                     Padding="12,4" VerticalAlignment="Center" />
 
                             <Button Grid.Column="3" Content="Eliminar"
+                                    Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}"
                                     AutomationProperties.HelpText="{Binding Name}"
                                     Click="OnDeleteModel" Tag="{Binding Name}"
                                     Padding="12,4" VerticalAlignment="Center"
@@ -300,19 +304,19 @@
                         </Border>
                     </Grid>
 
-                    <TextBlock Text="Los parametros de carga (contexto, GPU, batch, hilos) requieren detener y recargar el modelo. Los parametros de sampling (temperatura, top_p, max tokens) se aplican inmediatamente."
+                    <TextBlock Text="Las preferencias de sampling se envían con tus próximas consultas. Los recursos se administran por separado en Server y se aplican en la próxima carga."
                                FontSize="12" TextWrapping="Wrap"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                     <InfoBar x:Name="ConfigInfoBar" IsOpen="False" IsClosable="True"
                              Severity="Informational" />
 
-                    <TextBlock Text="Elige una configuración. Los cambios de respuesta se aplican al guardar; los de carga requieren recargar el modelo." TextWrapping="Wrap" />
+                    <TextBlock Text="Guardar preferencias solo afecta este perfil. Aplicar recursos en Server requiere permiso de administración." TextWrapping="Wrap" />
                     <StackPanel x:Name="ConfigProfiles" Spacing="8">
                         <Button x:Name="AutoTuneButton" Content="Automático" Click="OnAutoTune" />
                         <Button x:Name="LowMemoryButton" Content="Menor consumo" Click="OnLowMemory" />
                     </StackPanel>
-                    <Expander Header="Recuperar un perfil probado" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <Expander Header="Recuperar preferencias guardadas" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="8">
                             <ComboBox x:Name="VerifiedProfileModelCombo" Header="Modelo" DisplayMemberPath="Name"
                                       HorizontalAlignment="Stretch" />
@@ -608,9 +612,10 @@
                                 Style="{StaticResource AccentButtonStyle}" Padding="16,8">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <FontIcon Glyph="&#xE74E;" FontSize="14" />
-                                <TextBlock Text="Guardar configuración" />
+                                <TextBlock Text="Guardar preferencias de sampling" />
                             </StackPanel>
                         </Button>
+                        <Button x:Name="ApplyServerResourcesButton" Content="Aplicar recursos en Server" Click="OnApplyServerResources" Visibility="Collapsed" />
                         <Button x:Name="ResetConfigButton" Click="OnResetConfig"
                                 Padding="16,8">
                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -628,6 +633,24 @@
                                TextWrapping="Wrap" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
+            <Expander x:Name="ServerJobsPanel" Grid.Row="6" Header="Descargas del servidor" Visibility="Collapsed" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="8">
+                    <Button Content="Actualizar descargas" Click="OnRefreshServerJobs" />
+                    <ListView x:Name="ServerJobsList" SelectionMode="None">
+                        <ListView.ItemTemplate><DataTemplate>
+                            <StackPanel Spacing="6" Margin="0,4">
+                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Pausar" Tag="{Binding Id}" Click="OnPauseServerJob" />
+                                    <Button Content="Reanudar" Tag="{Binding Id}" Click="OnResumeServerJob" />
+                                    <Button Content="Cancelar" Tag="{Binding Id}" Click="OnCancelServerJob" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate></ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Name="ServerJobMessage" TextWrapping="Wrap" />
+                </StackPanel>
+            </Expander>
         </Grid>
     </ScrollViewer>
 </Page>

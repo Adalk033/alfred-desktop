@@ -29,7 +29,8 @@ public partial class App : Application
         // Instancia unica: si ya hay una instancia de Alfred corriendo,
         // redirigir la activacion a ella y salir. Evita dos backends
         // peleando por el puerto 8000.
-        var keyInstance = AppInstance.FindOrRegisterForKey("Alfred-Main-Instance");
+        var keyInstance = AppInstance.FindOrRegisterForKey("Alfred-Desktop-" +
+            Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(ConnectionProfile.DataDirectory)))[..24]);
         if (!keyInstance.IsCurrent)
         {
             var activatedArgs = AppInstance.GetCurrent().GetActivatedEventArgs();
@@ -77,9 +78,7 @@ public partial class App : Application
     {
         try
         {
-            string dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Alfred", "logs");
+            string dir = Path.Combine(ConnectionProfile.DataDirectory, "logs");
             Directory.CreateDirectory(dir);
             string line = $"[{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss}] ({source}) " +
                           $"{ex?.GetType().Name}: {ex?.Message}\n{ex?.StackTrace}\n\n";

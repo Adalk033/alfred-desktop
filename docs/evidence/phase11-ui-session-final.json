@@ -1,0 +1,15 @@
+{
+  "isolated_profile": true,
+  "original_profile_used": false,
+  "base_url": "http://127.0.0.1:57358",
+  "server_pid": 4404,
+  "root": "C:\\Users\\adal_\\AppData\\Local\\Temp\\alfred-visual-qa-mojkkv4g",
+  "cases": [
+    {
+      "case": "closing-desktop-leaves-server-alive",
+      "status": "PASS"
+    }
+  ],
+  "desktop_pid": 4692,
+  "running": false
+}
