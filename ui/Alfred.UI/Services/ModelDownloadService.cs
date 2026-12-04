@@ -76,7 +76,7 @@ public sealed class ModelDownloadService : IDisposable
         IsDownloading=true;
         try
         {
-            await api.AdminAsync("api/v1/models/import",HttpMethod.Post,new JsonObject {["path"]=path});
+            await api.ImportServerModelAsync(path);
             await RefreshInstalledAsync();onProgress(new DownloadProgress {IsCompleted=true});return true;
         }
         catch(Exception error){onProgress(new DownloadProgress {Error=error.Message});return false;}

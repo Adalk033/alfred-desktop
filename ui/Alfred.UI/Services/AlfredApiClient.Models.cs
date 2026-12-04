@@ -1,10 +1,23 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Security.Cryptography;
+using System.Text;
 using Alfred.UI.Models;
 namespace Alfred.UI.Services;
 
 public sealed partial class AlfredApiClient
 {
+    public Task<JsonObject> ImportServerModelAsync(string serverPath, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverPath);
+        string path = serverPath.Trim();
+        // This is a path on Server. Do not resolve or case-fold it using the
+        // Desktop filesystem; remote hosts can use different path semantics.
+        string id = "local/desktop-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..24].ToLowerInvariant();
+        return AdminAsync("api/v1/models/import", HttpMethod.Post,
+            new JsonObject { ["id"] = id, ["path"] = path }, cancellationToken);
+    }
+
     public async Task<List<ModelInfo>> ListModelsAsync()
     {
         var catalog = await AdminAsync("v1/models");

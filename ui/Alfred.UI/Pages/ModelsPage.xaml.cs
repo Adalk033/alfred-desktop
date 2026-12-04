@@ -26,13 +26,15 @@ public sealed partial class ModelsPage : Page
     private int _starterSelectionGeneration;
     private int _modelTransferGeneration;
     private int _configDraftRevision;
-    private bool _suppressConfigChange; // evita que ValueChanged dispare durante auto-tune/reset
+    private bool _suppressConfigChange = true; // también durante InitializeComponent
+    private bool _catalogAvailable;
 
     public UiPreferences Prefs => UiPreferences.Instance;
 
     public ModelsPage()
     {
         InitializeComponent();
+        _suppressConfigChange = false;
         StarterModelCombo.ItemsSource = StarterModelCatalog.Models;
         Unloaded += (_, _) =>
         {
@@ -82,10 +84,13 @@ public sealed partial class ModelsPage : Page
         base.OnNavigatedTo(e);
         if (e.Parameter is AlfredApiClient api)
             _api = api;
-        if(_api!=null){_downloader.Configure(_api);_hf.Configure(_api);try{await _downloader.RefreshInstalledAsync();}catch{}}
+        try
+        {
+        if(_api!=null){_downloader.Configure(_api);_hf.Configure(_api);}
 
         ModelsDirText.Text = $"Directorio de modelos: {_downloader.ModelsDirectory}";
         await LoadData();
+        if (!_catalogAvailable) return;
         await LoadConfig();
         ApplyServerPermissions();
         await RefreshServerJobs();
@@ -96,6 +101,9 @@ public sealed partial class ModelsPage : Page
                 StarterModelCombo.SelectedItem = StarterModelCatalog.Models.FirstOrDefault(option =>
                     string.Equals(option.FileName, savedChoice, StringComparison.Ordinal));
         }
+        }
+        catch (Exception error) { ShowModelConnectionError(error); }
+        finally { ApplyServerPermissions(); }
     }
 
     // ========================================================================
@@ -423,6 +431,12 @@ public sealed partial class ModelsPage : Page
     private async Task LoadData()
     {
         if (_api == null) return;
+        _catalogAvailable = false;
+        ModelConnectionInfoBar.IsOpen = false;
+        try
+        {
+        try { await _downloader.RefreshInstalledAsync(); }
+        catch (ServerApiException error) when (error.Status is 403 or 404) { }
 
         var status = await _api.GetModelStatusAsync();
         RuntimeStatus.Visibility = Visibility.Collapsed;
@@ -481,7 +495,27 @@ public sealed partial class ModelsPage : Page
         VerifiedProfileModelCombo.SelectedItem = models.FirstOrDefault(model =>
             string.Equals(model.Name, preferredName, StringComparison.OrdinalIgnoreCase));
         EmptyText.Visibility = models.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _catalogAvailable = true;
+        }
+        catch (Exception error) { ShowModelConnectionError(error); }
     }
+
+    private void ShowModelConnectionError(Exception error)
+    {
+        App.LogCrash("ModelsPage", error);
+        ModelListView.ItemsSource = null;
+        VerifiedProfileModelCombo.ItemsSource = null;
+        EmptyText.Visibility = Visibility.Collapsed;
+        LlmStatus.Text = "Modelos no disponibles";
+        RuntimeStatus.Visibility = Visibility.Collapsed;
+        _configLoaded = false;
+        SaveConfigButton.IsEnabled = false;
+        ModelConnectionInfoBar.Message = ModelConnectionError.Describe(error);
+        ModelConnectionInfoBar.IsOpen = true;
+    }
+
+    private void OnConfigureModelConnection(object sender, RoutedEventArgs e)
+        => Frame?.Navigate(typeof(SettingsPage), _api);
 
     private async void OnChangeModel(object sender, RoutedEventArgs e)
     {
@@ -505,6 +539,7 @@ public sealed partial class ModelsPage : Page
                 await ShowError($"No se pudo cargar el modelo LLM.\n\n{error}");
             }
         }
+        catch (Exception error) { ShowModelConnectionError(error); }
         finally
         {
             btn.IsEnabled = true;

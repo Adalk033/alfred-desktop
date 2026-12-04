@@ -45,6 +45,12 @@
                     CornerRadius="8" Padding="16,12" Margin="0,0,0,16">
                 <StackPanel Spacing="8">
                     <TextBlock Text="Estado actual" FontWeight="SemiBold" FontSize="14" />
+                    <InfoBar x:Name="ModelConnectionInfoBar" IsOpen="False" IsClosable="False"
+                             Severity="Warning" Title="Conexión con el servidor">
+                        <InfoBar.ActionButton>
+                            <Button Content="Configurar conexión" Click="OnConfigureModelConnection" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                     <Grid ColumnSpacing="24">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

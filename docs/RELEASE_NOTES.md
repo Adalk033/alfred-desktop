@@ -1,0 +1,22 @@
+# Correcciones de Desktop
+
+## 1.0.2 — importación de GGUF
+
+«Importar GGUF» y «Registrar ruta del servidor» enviaban solo `path`, aunque Server exige `id` y `path`. Producía HTTP 400: `An explicit model id and approved server path are required`. Ambos flujos usan ahora `AlfredApiClient.ImportServerModelAsync`, que envía un ID local estable basado en la ruta completa y conserva la ruta del servidor sin resolverla con el sistema de archivos del cliente.
+
+Server conserva sus comprobaciones de permisos, raíces autorizadas, formato y SHA-256. No se cambió su API ni se copiaron pesos. La prueba `tests/model_import_contract.py` usa los servicios de producción de Desktop y un Server CPU real aislado: reproduce el request antiguo rechazado, importa los dos GGUF originales, verifica catálogo y resolución de IDs, reintenta desde el segundo flujo sin duplicados, comprueba hashes/tamaño/mtime y rechaza una raíz no autorizada. Resultado: **7/7** en `installer-evidence/desktop-1.0.2-model-import.json`; además **5/5** del contrato local. Esto valida los servicios de ambos flujos, no una interacción visual con los botones.
+
+Reproducción (rutas explícitas a un Server y al contrato compilado):
+
+```powershell
+dotnet build tests/ClientContract/ClientContract.csproj -c Release
+python tests/model_import_contract.py --server <alfred-server.exe> --contract <ClientContract.dll> --models-dir <carpeta-de-los-dos-GGUF> --output out/model-import-result.json
+```
+
+Instalar el setup 1.0.2 sobre Desktop anterior y repetir la importación. Mover un GGUF a `AlfredServer/models` no lo registra automáticamente. La clave necesita `models:manage`; el archivo debe estar en una raíz aprobada del Server. Los archivos se registran en sitio. El parche conserva las correcciones 1.0.1.
+
+## 1.0.1 — errores al consultar modelos
+
+El selector superior y la página Modelos tenían esperas asíncronas sin capturar fallos de conexión/autorización. Se reprodujo en la versión instalada un cierre nativo `0xc000027b` después de un HTTP 401 al abrir el selector, con perfil aislado. Se añadieron límites de manejo de errores, mensajes de conexión y acceso a Configuración; se suprimen cambios de configuración durante `InitializeComponent` y la apertura duplicada del flyout.
+
+Build y contrato local 5/5 pasaron. La comprobación visual de la versión corregida se interrumpió por Esc y permanece pendiente: no se presenta como PASS. `tests/model_navigation_session.py` prepara fixtures HTTP locales para repetir 401, desconexión y catálogo disponible sin utilizar perfiles ni claves reales. El problema de identificación de copias de la aplicación por la herramienta visual y un intento de renombrar el apphost se registraron solo en artefactos locales ignorados; no se atribuyen a Server.

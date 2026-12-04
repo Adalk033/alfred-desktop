@@ -1,0 +1,11 @@
+Alfred Desktop — componentes del paquete Windows
+
+Alfred: Apache License 2.0, LICENSE.txt.
+PDFium: compilación fijada 8179; licencia y avisos en third-party/pdfium/.
+.NET 11: MIT; licencia y avisos del runtime en third-party/dotnet/.
+Microsoft.WindowsAppSDK 2.7.0 y Microsoft.Windows.SDK.BuildTools 10.0.26100.9457:
+se conservan las licencias/notices disponibles de los paquetes NuGet en
+third-party/nuget/. SDK BuildTools solo se usa para compilar, no se redistribuye.
+El runtime Visual C++ x64 se copia app-local desde el redistribuible de Visual
+Studio instalado, bajo los términos de redistribución de Microsoft Visual Studio.
+No se distribuye el SDK de desarrollo ni el compilador.

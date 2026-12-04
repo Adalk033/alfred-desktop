@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
     private string _modelState = "idle";   // idle|loading|processing
     private bool _hasLoadedModel;
     private bool _switchingModel;
+    private bool _modelPickerOpening;
     private int _modelInfoRequest;
     private int _tokenMeterRevision;
     private DateTime _lastTokenFetch = DateTime.MinValue;
@@ -159,7 +160,12 @@ public sealed partial class MainWindow : Window
     // ========================================================================
     private async void OnModelPickerOpening(object sender, RoutedEventArgs e)
     {
+        if (_modelPickerOpening || _windowClosed) return;
+        _modelPickerOpening = true;
+        try
+        {
         ModelFlyout.Items.Clear();
+        ModelFlyout.Items.Add(new MenuFlyoutItem { Text = "Consultando modelos…", IsEnabled = false });
 
         // Cargar primero los modelos locales reales para filtrar recientes obsoletos.
         var localModels = ModelListHelpers.Deduplicate(await _api.ListModelsAsync());
@@ -186,6 +192,8 @@ public sealed partial class MainWindow : Window
             .Take(RECENT_MODELS_MAX)
             .ToList();
 
+        if (_windowClosed) return;
+        ModelFlyout.Items.Clear();
         if (recentsToShow.Count > 0)
         {
             var recentHeader = new MenuFlyoutItem
@@ -235,7 +243,21 @@ public sealed partial class MainWindow : Window
         };
         ModelFlyout.Items.Add(manage);
 
-        (sender as DropDownButton)?.Flyout?.ShowAt(sender as FrameworkElement);
+        // DropDownButton owns opening its flyout; do not open it a second time
+        // after awaiting the catalog request.
+        }
+        catch (Exception error)
+        {
+            App.LogCrash("ModelPicker", error);
+            if (_windowClosed) return;
+            ModelFlyout.Items.Clear();
+            ModelFlyout.Items.Add(new MenuFlyoutItem { Text = "Modelos no disponibles", IsEnabled = false });
+            var connection = new MenuFlyoutItem { Text = "Configurar conexión…" };
+            connection.Click += (_, _) => ContentFrame.Navigate(typeof(SettingsPage), _api);
+            ModelFlyout.Items.Add(connection);
+            NotificationService.Instance.ShowWarning(ModelConnectionError.Describe(error), "Modelos");
+        }
+        finally { _modelPickerOpening = false; }
     }
 
     private MenuFlyoutItem CreateModelMenuItem(string name, string path)
@@ -275,6 +297,11 @@ public sealed partial class MainWindow : Window
             {
                 NotificationService.Instance.ShowError(err, "Error cambiando modelo");
             }
+        }
+        catch (Exception error)
+        {
+            App.LogCrash("SwitchModel", error);
+            if (!_windowClosed) NotificationService.Instance.ShowWarning(ModelConnectionError.Describe(error), "Modelos");
         }
         finally
         {

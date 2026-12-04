@@ -42,7 +42,7 @@ public sealed partial class ModelsPage
         if(_api==null)return;ServerImportButton.IsEnabled=false;
         try
         {
-            var result=await _api.AdminAsync("api/v1/models/import",HttpMethod.Post,new JsonObject {["path"]=ServerImportPath.Text.Trim()});
+            var result=await _api.ImportServerModelAsync(ServerImportPath.Text);
             await LoadData();DownloadProgressText.Visibility=Visibility.Visible;DownloadProgressText.Text="Registrado: "+result["id"]?.GetValue<string>();
         }
         catch(Exception error){DownloadProgressText.Visibility=Visibility.Visible;DownloadProgressText.Text=error.Message;}

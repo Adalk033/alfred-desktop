@@ -74,7 +74,7 @@ public partial class App : Application
     // ------------------------------------------------------------------
     // Registro de excepciones no controladas
     // ------------------------------------------------------------------
-    private static void LogCrash(string source, Exception? ex)
+    internal static void LogCrash(string source, Exception? ex)
     {
         try
         {

@@ -1,0 +1,65 @@
+{
+  "product": "Alfred Desktop",
+  "setup": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\installers\\20261203-155110-8216b5\\Alfred-Desktop-v1.0.0-win-x64-setup.exe",
+  "setup_sha256": "fca245c96543dccaaca730d7780af3eae3f1b30c2af9d3eebce6b3045d3ed070",
+  "root": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-m919ei4r",
+  "installed": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-m919ei4r\\Alfred Desktop",
+  "checks": [
+    {
+      "case": "install-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "windows-app-registration",
+      "status": "PASS"
+    },
+    {
+      "case": "all-payload-hashes-match",
+      "status": "PASS"
+    },
+    {
+      "case": "start-menu-shortcuts",
+      "status": "PASS"
+    },
+    {
+      "case": "installed-desktop-orderly-close",
+      "status": "PASS"
+    },
+    {
+      "case": "upgrade-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "upgrade-retains-user-data",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-only-app-registration",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-preserves-user-data",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-app-executable",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-created-shortcuts",
+      "status": "PASS"
+    }
+  ],
+  "shortcuts": [
+    "Alfred Desktop.lnk",
+    "Desinstalar Alfred Desktop.lnk",
+    "Primeros pasos.lnk"
+  ],
+  "payload_file_count": 593,
+  "visual_qa_pending": false,
+  "status": "PASS"
+}

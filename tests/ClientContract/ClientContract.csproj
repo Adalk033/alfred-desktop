@@ -12,5 +12,7 @@
     <Compile Include="../../ui/Alfred.UI/Services/OsSecrets.cs" Link="Services/OsSecrets.cs" />
     <Compile Include="../../ui/Alfred.UI/Services/BackendProcessManager.cs" Link="Services/BackendProcessManager.cs" />
     <Compile Include="../../ui/Alfred.UI/Services/LocalPdfExtractor.cs" Link="Services/LocalPdfExtractor.cs" />
+    <Compile Include="../../ui/Alfred.UI/Services/ModelDownloadService.cs" Link="Services/ModelDownloadService.cs" />
+    <Compile Include="../../ui/Alfred.UI/Services/HuggingFaceService.cs" Link="Services/HuggingFaceService.cs" />
   </ItemGroup>
 </Project>

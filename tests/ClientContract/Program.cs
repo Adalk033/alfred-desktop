@@ -133,6 +133,43 @@ else if (args[0] == "prepare-ui")
     await api.AddMessageAsync(conversation.Id, "assistant", "Historial local de prueba conservado.");
     Console.WriteLine("Prepared isolated visual QA profile."); return 0;
 }
+else if (args[0] == "import-models")
+{
+    _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated data directory required");
+    string url = Environment.GetEnvironmentVariable("ALFRED_TEST_URL") ?? throw new Exception("Test URL required");
+    string key = Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY") ?? throw new Exception("Test key required");
+    var paths = JsonSerializer.Deserialize<string[]>(Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL_FILES")!)!;
+    using var api = new AlfredApiClient(new ConnectionProfile { Name = "import-contract", BaseUrl = url, EphemeralKey = key });
+    using var importer = new ModelDownloadService(); importer.Configure(api);
+    for (int index = 0; index < paths.Length; index++)
+    {
+        string path = paths[index], id = "";
+        await Case($"file-picker-service-import-and-resolve-{index}", async () =>
+        {
+            string? error = null; bool completed = false;
+            bool success = await importer.ImportModelAsync(path, progress => { error = progress.Error ?? error; completed |= progress.IsCompleted; });
+            Check(success && completed && error == null, error ?? "Import did not complete");
+            id = await importer.ResolveModelIdAsync(Path.GetFileName(path));
+            Check(id.StartsWith("local/desktop-", StringComparison.Ordinal), "Missing explicit local ID");
+            Check((await api.ListModelsAsync()).Any(model => model.Name == id), "Imported model absent from public catalog");
+        });
+        await Case($"server-path-import-idempotent-{index}", async () =>
+        {
+            var before = await api.AdminAsync("api/v1/models");
+            var registered = await api.ImportServerModelAsync("  " + path + "  ");
+            Check(registered["id"]?.GetValue<string>() == id, "Both entry points must resolve the same model ID");
+            var after = await api.AdminAsync("api/v1/models");
+            Check(before["data"]!.AsArray().Count == after["data"]!.AsArray().Count, "Repeated import duplicated registry entries");
+        });
+    }
+    await Case("server-still-rejects-unapproved-import-root", async () =>
+    {
+        bool denied = false;
+        try { await api.ImportServerModelAsync(Path.Combine(Path.GetTempPath(), "unapproved-import-root", "missing.gguf")); }
+        catch (ServerApiException error) { denied = error.Status is 400 or 403; }
+        Check(denied, "Import escaped Server path policy");
+    });
+}
 else if (args[0] == "live")
 {
     string root = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated data directory required");

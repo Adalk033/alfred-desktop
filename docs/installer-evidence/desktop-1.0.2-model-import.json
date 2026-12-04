@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "fixture": "real CPU Server, production Desktop import services, existing GGUF in place",
+  "cases": [
+    {
+      "test": "file-picker-service-import-and-resolve-0",
+      "status": "PASS"
+    },
+    {
+      "test": "server-path-import-idempotent-0",
+      "status": "PASS"
+    },
+    {
+      "test": "file-picker-service-import-and-resolve-1",
+      "status": "PASS"
+    },
+    {
+      "test": "server-path-import-idempotent-1",
+      "status": "PASS"
+    },
+    {
+      "test": "server-still-rejects-unapproved-import-root",
+      "status": "PASS"
+    },
+    {
+      "test": "both-original-gguf-hashes-and-registry",
+      "status": "PASS"
+    },
+    {
+      "test": "weights-unchanged-and-not-copied",
+      "status": "PASS"
+    }
+  ],
+  "old_request_rejected": {
+    "status": 400,
+    "message": "An explicit model id and approved server path are required"
+  },
+  "status": "PASS"
+}

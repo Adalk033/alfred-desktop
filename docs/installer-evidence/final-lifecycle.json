@@ -1,0 +1,78 @@
+{
+  "product": "Alfred Desktop",
+  "setup": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\installers\\20261203-155843-48d980\\Alfred-Desktop-v1.0.0-win-x64-setup.exe",
+  "setup_sha256": "8011a4fcd08304dcfa00a1fcdc7211dfec1ad18141e76c5464f98bf328f6dacd",
+  "root": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-ris421y9",
+  "installed": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-ris421y9\\Alfred Desktop",
+  "checks": [
+    {
+      "case": "install-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "windows-app-registration",
+      "status": "PASS"
+    },
+    {
+      "case": "all-payload-hashes-match",
+      "status": "PASS"
+    },
+    {
+      "case": "start-menu-shortcuts",
+      "status": "PASS"
+    },
+    {
+      "case": "shortcut-resolves-installed-executable",
+      "status": "PASS"
+    },
+    {
+      "case": "installed-desktop-orderly-close",
+      "status": "PASS"
+    },
+    {
+      "case": "upgrade-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "upgrade-retains-user-data",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-exit-zero",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-only-app-registration",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-preserves-user-data",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-preserves-unowned-file",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-app-executable",
+      "status": "PASS"
+    },
+    {
+      "case": "uninstall-removes-created-shortcuts",
+      "status": "PASS"
+    }
+  ],
+  "shortcuts": [
+    "Alfred Desktop.lnk",
+    "Desinstalar Alfred Desktop.lnk",
+    "Primeros pasos.lnk"
+  ],
+  "application_shortcut": {
+    "arguments": "",
+    "target": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-ris421y9\\Alfred Desktop\\Alfred.Desktop.exe",
+    "working_directory": "H:\\Projects\\Alfreds\\alfred-desktop\\out\\setup-qa-ris421y9\\Alfred Desktop"
+  },
+  "payload_file_count": 593,
+  "visual_qa_pending": false,
+  "status": "PASS"
+}
