@@ -14,6 +14,7 @@ public sealed class ClientState
     public Dictionary<string, string> AppSettings { get; set; } = [];
     public Dictionary<string, string> Memory { get; set; } = [];
     public Dictionary<string, ModelConfig> ModelPreferences { get; set; } = [];
+    public Dictionary<string, string> ModelDisplayNames { get; set; } = [];
     public Dictionary<string, JsonNode> LegacySnapshots { get; set; } = [];
     public HashSet<string> Imported { get; set; } = [];
 }

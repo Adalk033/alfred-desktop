@@ -1,5 +1,13 @@
 # Correcciones de Desktop
 
+## 1.0.3 — nombres visibles de modelos
+
+En Modelos, **Renombrar** permite guardar un nombre de hasta 80 caracteres. Vaciarlo restaura el nombre del GGUF. El catálogo, el selector superior, sus recientes y el selector de preferencias muestran la misma etiqueta; por defecto se usa el nombre del archivo cuando Server lo proporciona. El ID permanece visible debajo del nombre en la lista.
+
+Las etiquetas son preferencias locales protegidas por DPAPI, vinculadas a URL normalizada del Server e ID del modelo. Persisten al cerrar Desktop y no alteran selección, registro, permisos o GGUF; tampoco se envían al modelo como instrucciones. Actualizar solo Desktop con el setup 1.0.3. Server conserva su instalación.
+
+Validación: build WinUI/contrato exit 0, contrato local **7/7** (`installer-evidence/desktop-1.0.3-client-unit.json`), servicios de producción contra Server CPU real y ambos GGUF **9/9** (`installer-evidence/desktop-1.0.3-model-names.json`). Se comprueban persistencia, aislamiento entre servidores/modelos, rechazo de nombres inválidos, restauración, etiquetas de catálogo y registro Server idéntico antes/después; hashes originales de ambos GGUF y cero copias. No se ejecutó automatización visual del diálogo en esta versión.
+
 ## 1.0.2 — importación de GGUF
 
 «Importar GGUF» y «Registrar ruta del servidor» enviaban solo `path`, aunque Server exige `id` y `path`. Producía HTTP 400: `An explicit model id and approved server path are required`. Ambos flujos usan ahora `AlfredApiClient.ImportServerModelAsync`, que envía un ID local estable basado en la ruta completa y conserva la ruta del servidor sin resolverla con el sistema de archivos del cliente.

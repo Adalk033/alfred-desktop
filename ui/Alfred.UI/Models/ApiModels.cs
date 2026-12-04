@@ -186,6 +186,8 @@ public sealed class ConversationQueryRequest
 
 public sealed class ModelInfo
 {
+    private string? displayName;
+    [JsonIgnore] public string DisplayName { get => displayName ?? Name; set => displayName = value; }
     [JsonIgnore] public bool CanDelete {get;set;}
     [JsonPropertyName("name")]
     public string Name { get; set; } = "";

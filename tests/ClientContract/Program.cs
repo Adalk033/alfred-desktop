@@ -91,6 +91,39 @@ if (args.Length == 0 || args[0] == "unit")
         Check(result?.Pages == 1 && result.Text.Contains("Alfred client PDF fixture") && result.Chunks.Count == 1, "PDF text lost");
         Check(result!.TotalTokens == null, "Fabricated local tokenizer count"); return Task.CompletedTask;
     });
+    await Case("model-names-persist-and-stay-scoped-to-server-and-id", () =>
+    {
+        const string id = "local/stable-model-id";
+        using var first = new AlfredApiClient(new ConnectionProfile { BaseUrl = "http://127.0.0.1:8080/v1", Model = id });
+        int historyCount = new ClientStore().Read(state => state.Conversations.Count);
+        first.SetModelDisplayName(id, "  Mi Inkling personal  ");
+        using var reopened = new AlfredApiClient(new ConnectionProfile { BaseUrl = "http://127.0.0.1:8080/", Model = id });
+        using var otherServer = new AlfredApiClient(new ConnectionProfile { BaseUrl = "http://127.0.0.1:8081/v1", Model = id });
+        Check(reopened.GetModelDisplayName(id) == "Mi Inkling personal", "Name did not survive reopening/URL normalization");
+        Check(otherServer.GetModelDisplayName(id, "Original.gguf") == "Original", "Name crossed server boundaries");
+        Check(reopened.GetModelDisplayName("local/other-model", "Qwen.gguf") == "Qwen", "Name crossed model IDs");
+        Check(first.Profile.Model == id && reopened.Profile.Model == id, "Rename changed selected ID");
+        Check(new ClientStore().Read(state => state.Conversations.Count) == historyCount, "Rename changed history");
+        Check(!Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(root, "client-store.dpapi"))).Contains("Mi Inkling personal"), "Name stored outside DPAPI");
+        return Task.CompletedTask;
+    });
+    await Case("invalid-model-name-preserves-alias-and-empty-restores-default", () =>
+    {
+        const string id = "local/name-validation";
+        using var api = new AlfredApiClient(new ConnectionProfile());
+        api.SetModelDisplayName(id, "Válido");
+        foreach (string invalid in new[] { new string('x', 81), "Invalid\nName" })
+        {
+            bool rejected = false;
+            try { api.SetModelDisplayName(id, invalid); } catch (ArgumentException) { rejected = true; }
+            Check(rejected && api.GetModelDisplayName(id) == "Válido", "Invalid rename replaced a saved name");
+        }
+        api.SetModelDisplayName(id, " ");
+        Check(api.GetModelDisplayNameOverride(id) == null, "Empty name did not restore default");
+        Check(api.GetModelDisplayName(id, "Inkling-2-Mini-UD-IQ1_S.GGUF") == "Inkling-2-Mini-UD-IQ1_S", "Readable GGUF fallback missing");
+        Check(api.GetModelDisplayName(id) == id, "Unknown filename fabricated a label");
+        return Task.CompletedTask;
+    });
     await Case("corrupt-legacy-encryption-preserves-store-atomically", () =>
     {
         string path = Path.Combine(root, "client-store.dpapi"), legacy = Path.Combine(root, "legacy"), id = new string('b', 64);
@@ -160,6 +193,23 @@ else if (args[0] == "import-models")
             Check(registered["id"]?.GetValue<string>() == id, "Both entry points must resolve the same model ID");
             var after = await api.AdminAsync("api/v1/models");
             Check(before["data"]!.AsArray().Count == after["data"]!.AsArray().Count, "Repeated import duplicated registry entries");
+        });
+        await Case($"rename-updates-catalog-label-without-changing-server-{index}", async () =>
+        {
+            var before = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["id"]!.GetValue<string>() == id)!.DeepClone();
+            string label = "Mi modelo personalizado " + index;
+            string selected = api.Profile.Model;
+            api.SetModelDisplayName(id, label);
+            using var reopened = new AlfredApiClient(new ConnectionProfile { BaseUrl = url, EphemeralKey = key });
+            var catalog = await reopened.ListModelsAsync();
+            var item = catalog.Single(model => model.Name == id);
+            Check(item.DisplayName == label && item.Path == id, "Catalog replaced the stable ID or lost the saved name");
+            Check(api.Profile.Model == selected, "Rename changed model selection");
+            var after = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["id"]!.GetValue<string>() == id)!;
+            Check(JsonNode.DeepEquals(before, after), "Cosmetic rename modified the Server registry");
+            reopened.SetModelDisplayName(id, null);
+            item = (await reopened.ListModelsAsync()).Single(model => model.Name == id);
+            Check(item.DisplayName == Path.GetFileNameWithoutExtension(path), "Reset did not restore the GGUF filename");
         });
     }
     await Case("server-still-rejects-unapproved-import-root", async () =>

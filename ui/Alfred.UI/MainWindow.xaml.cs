@@ -70,6 +70,7 @@ public sealed partial class MainWindow : Window
             await _backend.StartAsync();
         });
         _backend.StatusChanged += OnBackendStatusChanged;
+        _api.ModelDisplayNameChanged += OnModelDisplayNameChanged;
 
         // Suscribir al servicio global de notificaciones
         NotificationService.Instance.NotificationRequested += OnNotificationRequested;
@@ -115,9 +116,10 @@ public sealed partial class MainWindow : Window
                 bool loaded = status.LlmLoaded;
                 if (ContentFrame.Content is ChatPage chat)
                     chat.UpdateModelAvailability(status.ModelConfigured);
-                string modelName = loaded
-                    ? (string.IsNullOrWhiteSpace(status.LlmModel) ? "Modelo en uso" : status.LlmModel)
-                    : status.ModelConfigured == true ? "Modelo configurado" : "Cargar modelo";
+                _currentModelPath = status.ModelConfigured == true ? status.LlmModel : null;
+                string modelName = !string.IsNullOrWhiteSpace(_currentModelPath)
+                    ? _api.GetModelDisplayName(_currentModelPath)
+                    : loaded ? "Modelo en uso" : "Cargar modelo";
                 bool modelChanged = loaded != _hasLoadedModel || modelName != ModelName.Text || state != _modelState;
                 _hasLoadedModel = loaded;
                 ModelName.Text = modelName;
@@ -131,8 +133,19 @@ public sealed partial class MainWindow : Window
         catch { /* ignorar */ }
     }
 
+    private void OnModelDisplayNameChanged(object? sender, EventArgs args)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_windowClosed || !_backend.IsApiReady || string.IsNullOrWhiteSpace(_currentModelPath)) return;
+            try { ModelName.Text = _api.GetModelDisplayName(_currentModelPath); }
+            catch (Exception error) { App.LogCrash("ModelDisplayName", error); }
+        });
+    }
+
     private void ResetModelInfo()
     {
+        _currentModelPath = null;
         _hasLoadedModel = false;
         _modelState = "idle";
         ModelName.Text = "Modelo no disponible";
@@ -262,12 +275,13 @@ public sealed partial class MainWindow : Window
 
     private MenuFlyoutItem CreateModelMenuItem(string name, string path)
     {
+        string displayName = _api.GetModelDisplayName(path);
         var item = new MenuFlyoutItem
         {
-            Text = name,
+            Text = displayName,
             Icon = new FontIcon { Glyph = path == _currentModelPath ? "" : "" },
         };
-        item.Click += async (_, _) => await SwitchModelAsync(name, path);
+        item.Click += async (_, _) => await SwitchModelAsync(displayName, path);
         return item;
     }
 
@@ -689,6 +703,7 @@ public sealed partial class MainWindow : Window
         _tokenTimer.Stop();
         ChatContext.Changed -= InvalidateTokenMeter;
         _backend.StatusChanged -= OnBackendStatusChanged;
+        _api.ModelDisplayNameChanged -= OnModelDisplayNameChanged;
         NotificationService.Instance.NotificationRequested -= OnNotificationRequested;
         _backend.Dispose();
         _api.Dispose();

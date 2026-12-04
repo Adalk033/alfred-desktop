@@ -7,6 +7,38 @@ namespace Alfred.UI.Services;
 
 public sealed partial class AlfredApiClient
 {
+    public event EventHandler? ModelDisplayNameChanged;
+
+    private string DisplayNameKey(string modelId) => Profile.ServerRoot.AbsoluteUri + "|" + modelId;
+
+    public string? GetModelDisplayNameOverride(string modelId)
+        => _store.Read(state => state.ModelDisplayNames.GetValueOrDefault(DisplayNameKey(modelId)));
+
+    public string GetModelDisplayName(string modelId, string? filename = null)
+    {
+        string? saved = GetModelDisplayNameOverride(modelId);
+        if (!string.IsNullOrWhiteSpace(saved)) return saved;
+        filename ??= _models.GetValueOrDefault(modelId)?["filename"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(filename)) return modelId;
+        return filename.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? filename[..^5] : filename;
+    }
+
+    public void SetModelDisplayName(string modelId, string? displayName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelId);
+        string name = displayName?.Trim() ?? "";
+        if (name.Length > 80 || name.Any(char.IsControl))
+            throw new ArgumentException("Usa hasta 80 caracteres, sin saltos de línea ni caracteres de control.");
+        string key = DisplayNameKey(modelId);
+        _store.Update(state =>
+        {
+            if (name.Length == 0) state.ModelDisplayNames.Remove(key);
+            else state.ModelDisplayNames[key] = name;
+            return true;
+        });
+        ModelDisplayNameChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public Task<JsonObject> ImportServerModelAsync(string serverPath, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(serverPath);
@@ -33,7 +65,7 @@ public sealed partial class AlfredApiClient
         {
             string id = model!["id"]!.GetValue<string>();
             long size = _models.GetValueOrDefault(id)?["total_size_bytes"]?.GetValue<long>() ?? 0;
-            result.Add(new ModelInfo { Name = id, Path = id, SizeBytes = size, SizeGb = Math.Round(size / 1073741824.0, 2), CanDelete = HasScope("models:delete") });
+            result.Add(new ModelInfo { Name = id, Path = id, DisplayName = GetModelDisplayName(id), SizeBytes = size, SizeGb = Math.Round(size / 1073741824.0, 2), CanDelete = HasScope("models:delete") });
         }
         if (Profile.Model.Length == 0 && result.Count > 0) Profile.Model = result[0].Name;
         return result;

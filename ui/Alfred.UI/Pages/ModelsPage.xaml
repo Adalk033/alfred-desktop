@@ -226,6 +226,8 @@
             <!-- Lista de modelos disponibles en disco -->
             <StackPanel Grid.Row="3" Spacing="8" Margin="0,0,0,8">
                 <TextBlock Text="Modelos del servidor" FontWeight="SemiBold" FontSize="16" />
+                <TextBlock Text="Puedes personalizar el nombre que muestra este Desktop. El ID del servidor se conserva."
+                           TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </StackPanel>
 
             <ListView x:Name="ModelListView" Grid.Row="4" SelectionMode="None">
@@ -237,10 +239,12 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding DisplayName}"
                                            FontSize="{Binding BodyFontSize, Source={StaticResource Prefs}}" />
                                 <TextBlock Text="{Binding Path}"
                                            FontSize="{Binding TinyFontSize, Source={StaticResource Prefs}}"
@@ -259,14 +263,19 @@
                                 <Run Text=" GB" />
                             </TextBlock>
 
-                            <Button Grid.Column="2" Content="Usar como LLM"
-                                    AutomationProperties.HelpText="{Binding Name}"
+                            <Button Grid.Column="2" Content="Renombrar"
+                                    AutomationProperties.HelpText="{Binding DisplayName}"
+                                    Click="OnRenameModel" Tag="{Binding}"
+                                    Padding="12,4" VerticalAlignment="Center" />
+
+                            <Button Grid.Column="3" Content="Usar como LLM"
+                                    AutomationProperties.HelpText="{Binding DisplayName}"
                                     Click="OnChangeModel" Tag="{Binding Path}"
                                     Padding="12,4" VerticalAlignment="Center" />
 
-                            <Button Grid.Column="3" Content="Eliminar"
+                            <Button Grid.Column="4" Content="Eliminar"
                                     Visibility="{Binding CanDelete, Converter={StaticResource BoolToVis}}"
-                                    AutomationProperties.HelpText="{Binding Name}"
+                                    AutomationProperties.HelpText="{Binding DisplayName}"
                                     Click="OnDeleteModel" Tag="{Binding Name}"
                                     Padding="12,4" VerticalAlignment="Center"
                                     Foreground="#E74C3C" />
@@ -324,7 +333,7 @@
                     </StackPanel>
                     <Expander Header="Recuperar preferencias guardadas" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                         <StackPanel Spacing="8">
-                            <ComboBox x:Name="VerifiedProfileModelCombo" Header="Modelo" DisplayMemberPath="Name"
+                            <ComboBox x:Name="VerifiedProfileModelCombo" Header="Modelo" DisplayMemberPath="DisplayName"
                                       HorizontalAlignment="Stretch" />
                             <Button Content="Cargar valores del perfil" Click="OnRestoreVerifiedProfile" />
                         </StackPanel>

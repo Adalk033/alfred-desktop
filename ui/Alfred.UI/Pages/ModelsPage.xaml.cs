@@ -451,7 +451,7 @@ public sealed partial class ModelsPage : Page
         if (status != null)
         {
             LlmStatus.Text = status.LlmLoaded
-                ? (status.LlmModel ?? "Cargado")
+                ? (status.LlmModel == null ? "Cargado" : _api.GetModelDisplayName(status.LlmModel))
                 : "No cargado";
 
             if (status.LlmLoaded && status.Runtime is { } runtime)
@@ -490,7 +490,7 @@ public sealed partial class ModelsPage : Page
         var models = ModelListHelpers.Deduplicate(await _api.ListModelsAsync());
         ModelListView.ItemsSource = models;
         string? preferredName = (VerifiedProfileModelCombo.SelectedItem as ModelInfo)?.Name
-            ?? System.IO.Path.GetFileName(status?.LlmModel);
+            ?? status?.LlmModel;
         VerifiedProfileModelCombo.ItemsSource = models;
         VerifiedProfileModelCombo.SelectedItem = models.FirstOrDefault(model =>
             string.Equals(model.Name, preferredName, StringComparison.OrdinalIgnoreCase));
@@ -516,6 +516,41 @@ public sealed partial class ModelsPage : Page
 
     private void OnConfigureModelConnection(object sender, RoutedEventArgs e)
         => Frame?.Navigate(typeof(SettingsPage), _api);
+
+    private async void OnRenameModel(object sender, RoutedEventArgs e)
+    {
+        if (_api == null || sender is not Button { Tag: ModelInfo model } button) return;
+        string serverRoot = _api.Profile.ServerRoot.AbsoluteUri;
+        button.IsEnabled = false;
+        try
+        {
+            var input = new TextBox
+            {
+                Header = "Nombre visible", Text = model.DisplayName, MaxLength = 80,
+                Description = "Solo se muestra en este Desktop. Déjalo vacío para restaurar el nombre del GGUF."
+            };
+            var content = new StackPanel { Spacing = 12 };
+            content.Children.Add(input);
+            content.Children.Add(new TextBlock { Text = "ID: " + model.Name, TextWrapping = TextWrapping.Wrap });
+            var dialog = new ContentDialog
+            {
+                Title = "Renombrar modelo", Content = content, PrimaryButtonText = "Guardar",
+                CloseButtonText = "Cancelar", DefaultButton = ContentDialogButton.Primary, XamlRoot = XamlRoot
+            };
+            if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+            if (_api.Profile.ServerRoot.AbsoluteUri != serverRoot)
+                throw new InvalidOperationException("La conexión cambió. Vuelve a abrir el modelo para renombrarlo.");
+            _api.SetModelDisplayName(model.Name, input.Text);
+            await LoadData();
+            NotificationService.Instance.ShowSuccess("Nombre actualizado en Desktop.", "Modelos");
+        }
+        catch (Exception error)
+        {
+            App.LogCrash("RenameModel", error);
+            NotificationService.Instance.ShowWarning(error.Message, "No se pudo cambiar el nombre");
+        }
+        finally { button.IsEnabled = true; }
+    }
 
     private async void OnChangeModel(object sender, RoutedEventArgs e)
     {
