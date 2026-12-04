@@ -17,6 +17,12 @@ Configura e inicia Server antes de conversar. Este setup no instala ni arranca
 Server y no importa ni sobrescribe el perfil de la aplicación Alfred original.
 Cerrar Desktop no detiene el Server compartido.
 
+En la sección Servidor puedes ver el modelo residente cargado por cualquier
+cliente, los recursos y la política global de inactividad. Cargar/liberar exige
+models:manage; ver estado requiere system:read y models:read; guardar inactividad
+requiere system:manage. El modelo elegido para el chat se conserva. La vista
+se actualiza cada 10 segundos y también con Actualizar. No cambia ajustes al abrir.
+
 Tus conexiones, claves protegidas por DPAPI, historial y preferencias quedan en
 %APPDATA%\AlfredDesktop, separados del directorio de instalación.
 Para migrar datos legacy utiliza la guía docs/MIGRATION.md del repositorio.

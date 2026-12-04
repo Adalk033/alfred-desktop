@@ -1,5 +1,13 @@
 # Correcciones de Desktop
 
+## 1.0.4 — sección Servidor
+
+Nueva vista de administración global: detecta el modelo residente cargado desde CLI u otro cliente, permite cargar/liberar por ID administrativo, muestra recursos del sistema y administra la descarga automática por inactividad. Conserva el modelo seleccionado en el chat. Son controles separados de las preferencias de generación del cliente; al abrir o refrescar no escribe políticas.
+
+Compatible con la API de Server 1.0 existente; actualizar solo Desktop. Requiere permisos administrativos explícitos. Si Server está ocupado, la vista muestra que el ID no está disponible en el contrato actual y deshabilita acciones de memoria, en vez de atribuirle el modelo seleccionado de Desktop.
+
+Build WinUI/contrato exit 0; **12/12** pruebas contra Server CPU real, claves independientes y GGUF existentes; **7/7** contrato local. Incluye una inferencia real desde otro cliente y liberación del objetivo correcto, permisos negativos, persistencia y aislamiento del chat. [Guía y alcance de pruebas](SERVER_ADMIN.md). No se ejecutó automatización visual de esta página.
+
 ## 1.0.3 — nombres visibles de modelos
 
 En Modelos, **Renombrar** permite guardar un nombre de hasta 80 caracteres. Vaciarlo restaura el nombre del GGUF. El catálogo, el selector superior, sus recientes y el selector de preferencias muestran la misma etiqueta; por defecto se usa el nombre del archivo cuando Server lo proporciona. El ID permanece visible debajo del nombre en la lista.

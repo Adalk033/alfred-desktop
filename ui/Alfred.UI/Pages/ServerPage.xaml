@@ -1,0 +1,90 @@
+<Page
+    x:Class="Alfred.UI.Pages.ServerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:converters="using:Alfred.UI.Converters"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Page.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVis" />
+    </Page.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="{x:Bind Prefs.PagePadding, Mode=OneWay}" Spacing="16">
+            <TextBlock Text="Servidor" FontSize="{x:Bind Prefs.PageTitleFontSize, Mode=OneWay}" FontWeight="Bold" />
+            <TextBlock Text="Administra el motor compartido por Desktop, CLI y otros clientes. Cargar o liberar un modelo aquí no cambia tu selección de chat."
+                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="ServerUrlText" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Content="Actualizar" Click="OnRefresh" />
+                <TextBlock x:Name="UpdatedText" Text="Consultando Server…" VerticalAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+            <TextBlock Text="Actualización automática cada 10 segundos mientras esta sección está abierta." FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            <InfoBar x:Name="ConnectionInfoBar" IsOpen="False" IsClosable="False" Severity="Warning" />
+            <InfoBar x:Name="OperationInfoBar" IsOpen="False" IsClosable="True" />
+
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Estado global del motor" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="StateText" Text="Estado no disponible" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BackendText" TextWrapping="Wrap" />
+                    <TextBlock x:Name="LoadedNameText" Text="Modelo residente no disponible" TextWrapping="Wrap" FontSize="16" />
+                    <TextBlock x:Name="LoadedIdText" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock x:Name="BusyHintText" Visibility="Collapsed" TextWrapping="Wrap"
+                               Text="Server está procesando o cargando un modelo. Esta API no informa el ID mientras está ocupado; se actualizará al terminar." />
+                    <Button x:Name="UnloadLoadedButton" Content="Liberar modelo cargado" Click="OnUnloadLoaded" IsEnabled="False" Visibility="Collapsed" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Recursos del servidor" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="GpuText" Text="GPU: sin lectura" TextWrapping="Wrap" />
+                    <TextBlock x:Name="VramText" Text="VRAM: sin lectura" TextWrapping="Wrap" />
+                    <TextBlock x:Name="RamText" Text="RAM: sin lectura" TextWrapping="Wrap" />
+                    <TextBlock Text="La VRAM corresponde a todo el dispositivo; la RAM disponible corresponde al sistema. No son mediciones exclusivas del modelo."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}" CornerRadius="8" Padding="16">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Liberación automática por inactividad" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SavedPolicyText" Text="Política no disponible" TextWrapping="Wrap" />
+                    <StackPanel x:Name="PolicyEditor" Spacing="8" Visibility="Collapsed">
+                        <NumberBox x:Name="IdleSecondsBox" Header="Segundos de inactividad (0 = mantener cargado)" Minimum="0" Maximum="86400"
+                                   SmallChange="30" LargeChange="300" SpinButtonPlacementMode="Inline" IsEnabled="False" ValueChanged="OnIdleDraftChanged" />
+                        <Button x:Name="SavePolicyButton" Content="Aplicar política en Server" Click="OnSavePolicy" IsEnabled="False" />
+                    </StackPanel>
+                    <TextBlock Text="Se aplica a todos los clientes. Abrir esta sección no cambia la política. Requiere system:manage."
+                               FontSize="12" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Modelos registrados" FontSize="16" FontWeight="SemiBold" />
+            <TextBlock Text="Requiere models:manage para cargar y liberar. Los GGUF permanecen en disco." TextWrapping="Wrap"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ListView x:Name="ServerModelsList" SelectionMode="None" IsEnabled="False">
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Padding="8,12" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{Binding DisplayName}" />
+                                <TextBlock Text="{Binding Id}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding StateLabel}" FontSize="12" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Cargar en Server" Click="OnLoadModel" Tag="{Binding}" IsEnabled="{Binding CanLoad}"
+                                    Visibility="{Binding CanManage, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Content="Liberar memoria" Click="OnUnloadModel" Tag="{Binding}" IsEnabled="{Binding CanUnload}"
+                                    Visibility="{Binding CanManage, Converter={StaticResource BoolToVis}}" VerticalAlignment="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

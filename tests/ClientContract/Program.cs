@@ -220,6 +220,115 @@ else if (args[0] == "import-models")
         Check(denied, "Import escaped Server path policy");
     });
 }
+else if (args[0] == "server-admin")
+{
+    _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
+    string url = Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!;
+    string key = Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")!;
+    string externalKey = Environment.GetEnvironmentVariable("ALFRED_TEST_EXTERNAL_KEY")!;
+    const string selected = "local/admin-inkling", externalModel = "local/admin-qwen";
+    using var api = new AlfredApiClient(new ConnectionProfile { BaseUrl = url, Model = selected, EphemeralKey = key });
+    using var external = new AlfredApiClient(new ConnectionProfile { BaseUrl = url, Model = externalModel, EphemeralKey = externalKey });
+    var initial = await api.GetServerAdminSnapshotAsync();
+    var first = initial.Models.Single(model => model.Id == selected);
+    var second = initial.Models.Single(model => model.Id == externalModel);
+    await Case("server-view-finds-model-loaded-by-another-client", async () =>
+    {
+        var state = await api.GetServerAdminSnapshotAsync();
+        Check(state.LoadedModelId == externalModel && state.LoadedModel?.AdminId == second.AdminId, "View followed Desktop selection instead of Server");
+        Check(state.Models.Single(model => model.Id == externalModel).CanUnload && !state.Models.Single(model => model.Id == selected).CanUnload, "Wrong unload target");
+        Check(state.Models.All(model => model.CanManage), "Admin model actions hidden");
+        Check(api.Profile.Model == selected, "Monitoring changed chat selection");
+    });
+    await Case("monitoring-does-not-reset-shared-idle-policy", async () =>
+    {
+        await api.SetServerIdleTimeoutAsync(3600);
+        for (int attempt = 0; attempt < 3; attempt++)
+            Check((await api.GetServerAdminSnapshotAsync()).IdleTimeoutSeconds == 3600, "Refresh rewrote idle policy");
+    });
+    await Case("unloading-stale-model-does-not-release-another-client-model", async () =>
+    {
+        await api.UnloadServerModelAsync(first.AdminId);
+        Check((await api.GetServerAdminSnapshotAsync()).LoadedModelId == externalModel, "Unload released the wrong model");
+    });
+    await Case("desktop-releases-global-model-without-changing-chat-selection", async () =>
+    {
+        await api.UnloadServerModelAsync(second.AdminId);
+        var state = await api.GetServerAdminSnapshotAsync();
+        Check(state.State == "idle" && state.LoadedModelId == null && state.LoadedModel == null, "Model still resident");
+        Check(api.Profile.Model == selected, "Unload changed chat selection");
+    });
+    await Case("server-load-control-is-independent-of-chat-model", async () =>
+    {
+        await api.LoadServerModelAsync(second.AdminId);
+        Check((await api.GetServerAdminSnapshotAsync()).LoadedModelId == externalModel, "Server did not load target model");
+        Check(api.Profile.Model == selected, "Server load changed chat selection");
+    });
+    await Case("busy-server-is-not-displayed-as-unloaded-or-selected-chat-model", async () =>
+    {
+        var generation = external.AdminAsync("v1/chat/completions", HttpMethod.Post, new JsonObject
+        {
+            ["model"] = externalModel, ["messages"] = new JsonArray(new JsonObject { ["role"] = "user", ["content"] = "List the integers from 1 through 100, separated by spaces. Do not skip numbers." }),
+            ["max_completion_tokens"] = 64, ["temperature"] = 0, ["seed"] = 0
+        });
+        try
+        {
+            bool observed = false;
+            for (int attempt = 0; attempt < 100 && !generation.IsCompleted; attempt++)
+            {
+                if ((await api.AdminAsync("api/v1/system/status"))["state"]?.GetValue<string>() == "processing") { observed = true; break; }
+                await Task.Delay(20);
+            }
+            Check(observed, "Did not observe the real external inference");
+            var state = await api.GetServerAdminSnapshotAsync();
+            Check(state.IsBusy && !state.IsIdle && state.LoadedModel == null, "Busy state fabricated a resident model");
+            Check(state.Models.All(model => model.Loaded == null && !model.CanLoad && !model.CanUnload), "Busy model actions were enabled");
+            Check(api.Profile.Model == selected, "External inference changed Desktop selection");
+        }
+        finally { await generation; }
+    });
+    await Case("read-only-admin-can-monitor-but-cannot-release-or-change-policy", async () =>
+    {
+        using var reader = new AlfredApiClient(new ConnectionProfile { BaseUrl = url, Model = selected,
+            EphemeralKey = Environment.GetEnvironmentVariable("ALFRED_TEST_READER_KEY")! });
+        var state = await reader.GetServerAdminSnapshotAsync();
+        Check(!state.CanManageModels && !state.CanManageSystem && state.Models.All(model => !model.CanManage && !model.CanLoad && !model.CanUnload), "Read-only actions enabled");
+        bool denied = false;
+        try { await reader.UnloadServerModelAsync(second.AdminId); } catch (ServerApiException error) { denied = error.Status == 403; }
+        Check(denied && (await api.GetServerAdminSnapshotAsync()).LoadedModelId == externalModel, "Read-only key released a model");
+        denied = false;
+        try { await reader.SetServerIdleTimeoutAsync(0); } catch (ServerApiException error) { denied = error.Status == 403; }
+        Check(denied && (await api.GetServerAdminSnapshotAsync()).IdleTimeoutSeconds == 3600, "Read-only key changed policy");
+    });
+    await Case("inference-key-does-not-gain-global-server-access", async () =>
+    {
+        using var inference = new AlfredApiClient(new ConnectionProfile { BaseUrl = url,
+            EphemeralKey = Environment.GetEnvironmentVariable("ALFRED_TEST_INFERENCE_KEY")! });
+        bool denied = false;
+        try { await inference.GetServerAdminSnapshotAsync(); } catch (UnauthorizedAccessException) { denied = true; }
+        Check(denied, "Inference key read global state");
+    });
+    await Case("admin-model-path-and-idle-range-validation", async () =>
+    {
+        bool denied = false;
+        try { await api.UnloadServerModelAsync("../../system/stop"); } catch (ArgumentException) { denied = true; }
+        Check(denied && await api.IsHealthyAsync(), "Invalid admin ID was accepted");
+        foreach (int seconds in new[] { -1, 86401 })
+        {
+            denied = false;
+            try { await api.SetServerIdleTimeoutAsync(seconds); } catch (ArgumentOutOfRangeException) { denied = true; }
+            Check(denied, "Invalid idle timeout accepted");
+        }
+        Check((await api.GetServerAdminSnapshotAsync()).IdleTimeoutSeconds == 3600, "Invalid policy changed Server");
+    });
+    await Case("closing-admin-client-preserves-shared-server", async () =>
+    {
+        using (var monitor = new BackendProcessManager(api)) { Check(await monitor.StartAsync(), "Monitor connection failed"); await monitor.StopAsync(); }
+        Check(await api.IsHealthyAsync(), "Closing client stopped Server");
+        await api.UnloadServerModelAsync(second.AdminId);
+        Check((await api.GetServerAdminSnapshotAsync()).State == "idle" && api.Profile.Model == selected, "Final release changed chat selection");
+    });
+}
 else if (args[0] == "live")
 {
     string root = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated data directory required");

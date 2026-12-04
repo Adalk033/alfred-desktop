@@ -184,6 +184,43 @@ public sealed class ConversationQueryRequest
     public List<AttachedFileData>? AttachedFiles { get; set; }
 }
 
+public sealed class ServerAdminSnapshot
+{
+    public string ServerRoot { get; init; } = "";
+    public string State { get; init; } = "unknown";
+    public string? LoadedModelId { get; init; }
+    public string Backend { get; init; } = "";
+    public string Version { get; init; } = "";
+    public bool Offline { get; init; }
+    public double UptimeSeconds { get; init; }
+    public bool CanManageModels { get; init; }
+    public bool CanManageSystem { get; init; }
+    public int IdleTimeoutSeconds { get; init; }
+    public string? GpuName { get; init; }
+    public double? VramUsedMb { get; init; }
+    public double? VramTotalMb { get; init; }
+    public long? RamAvailableBytes { get; init; }
+    public long? RamTotalBytes { get; init; }
+    public List<ServerAdminModel> Models { get; } = [];
+    public bool IsBusy => State is "processing" or "loading";
+    public bool IsIdle => State is "loaded" or "idle";
+    public ServerAdminModel? LoadedModel => IsIdle ? Models.FirstOrDefault(model => model.Id == LoadedModelId) : null;
+}
+
+public sealed class ServerAdminModel
+{
+    public string Id { get; init; } = "";
+    public string AdminId { get; init; } = "";
+    public string DisplayName { get; init; } = "";
+    public bool Installed { get; init; }
+    public bool? Loaded { get; init; }
+    public bool CanManage { get; init; }
+    public bool CanLoad { get; init; }
+    public bool CanUnload { get; init; }
+    public string StateLabel => !Installed ? "Archivo no disponible" : Loaded == true ? "En memoria de Server" :
+        Loaded == false ? "Registrado · fuera de memoria" : "Server ocupado · estado del modelo no confirmado";
+}
+
 public sealed class ModelInfo
 {
     private string? displayName;
