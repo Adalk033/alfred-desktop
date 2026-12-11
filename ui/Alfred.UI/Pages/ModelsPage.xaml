@@ -250,6 +250,7 @@
                                            FontSize="{Binding TinyFontSize, Source={StaticResource Prefs}}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                            TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding ArtifactDescription}" FontSize="{Binding TinyFontSize, Source={StaticResource Prefs}}" />
                                 <TextBlock Text="{Binding EstimateDescription}"
                                            FontSize="{Binding TinyFontSize, Source={StaticResource Prefs}}"
                                            FontWeight="SemiBold"
@@ -259,8 +260,7 @@
                             <TextBlock Grid.Column="1" VerticalAlignment="Center"
                                        FontSize="{Binding CaptionFontSize, Source={StaticResource Prefs}}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}">
-                                <Run Text="{Binding SizeGb}" />
-                                <Run Text=" GB" />
+                                <Run Text="{Binding SizeDescription}" />
                             </TextBlock>
 
                             <Button Grid.Column="2" Content="Renombrar"

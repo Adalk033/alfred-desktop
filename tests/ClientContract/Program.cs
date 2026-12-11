@@ -183,20 +183,22 @@ else if (args[0] == "import-models")
             bool success = await importer.ImportModelAsync(path, progress => { error = progress.Error ?? error; completed |= progress.IsCompleted; });
             Check(success && completed && error == null, error ?? "Import did not complete");
             id = await importer.ResolveModelIdAsync(Path.GetFileName(path));
-            Check(id.StartsWith("local/desktop-", StringComparison.Ordinal), "Missing explicit local ID");
-            Check((await api.ListModelsAsync()).Any(model => model.Name == id), "Imported model absent from public catalog");
+            Check(await api.RefreshSessionAsync(), "Import session unavailable");
+            var visible = (await api.ListModelsAsync(includeEstimates: true)).Single(model => model.Name == id);
+            Check(visible.SizeBytes == new FileInfo(path).Length && visible.Estimate != null, "Catalog size or estimate missing");
+            Check(!string.IsNullOrEmpty(visible.Architecture) && visible.FileCount == 1, "Artifact metadata missing");
         });
         await Case($"server-path-import-idempotent-{index}", async () =>
         {
             var before = await api.AdminAsync("api/v1/models");
             var registered = await api.ImportServerModelAsync("  " + path + "  ");
-            Check(registered["id"]?.GetValue<string>() == id, "Both entry points must resolve the same model ID");
+            Check(registered["public_id"]?.GetValue<string>() == id && registered["id"]!.GetValue<string>().StartsWith("local/desktop-"), "Both entry points must resolve the same model ID");
             var after = await api.AdminAsync("api/v1/models");
             Check(before["data"]!.AsArray().Count == after["data"]!.AsArray().Count, "Repeated import duplicated registry entries");
         });
         await Case($"rename-updates-catalog-label-without-changing-server-{index}", async () =>
         {
-            var before = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["id"]!.GetValue<string>() == id)!.DeepClone();
+            var before = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["public_id"]!.GetValue<string>() == id)!.DeepClone();
             string label = "Mi modelo personalizado " + index;
             string selected = api.Profile.Model;
             api.SetModelDisplayName(id, label);
@@ -205,7 +207,7 @@ else if (args[0] == "import-models")
             var item = catalog.Single(model => model.Name == id);
             Check(item.DisplayName == label && item.Path == id, "Catalog replaced the stable ID or lost the saved name");
             Check(api.Profile.Model == selected, "Rename changed model selection");
-            var after = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["id"]!.GetValue<string>() == id)!;
+            var after = (await api.AdminAsync("api/v1/models"))["data"]!.AsArray().Single(row => row!["public_id"]!.GetValue<string>() == id)!;
             Check(JsonNode.DeepEquals(before, after), "Cosmetic rename modified the Server registry");
             reopened.SetModelDisplayName(id, null);
             item = (await reopened.ListModelsAsync()).Single(model => model.Name == id);

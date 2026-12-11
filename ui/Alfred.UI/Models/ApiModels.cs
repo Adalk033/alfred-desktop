@@ -188,7 +188,12 @@ public sealed class ServerAdminSnapshot
 {
     public string ServerRoot { get; init; } = "";
     public string State { get; init; } = "unknown";
-    public string? LoadedModelId { get; init; }
+    public string? LoadedModelId { get; set; }
+    public bool CalibrationAvailable { get; init; }
+    public bool CanCalibrate { get; init; }
+    public int? ActiveRequests { get; init; }
+    public int? QueuedRequests { get; init; }
+    public string? EngineRevision { get; init; }
     public string Backend { get; init; } = "";
     public string Version { get; init; } = "";
     public bool Offline { get; init; }
@@ -202,9 +207,19 @@ public sealed class ServerAdminSnapshot
     public long? RamAvailableBytes { get; init; }
     public long? RamTotalBytes { get; init; }
     public List<ServerAdminModel> Models { get; } = [];
+    public List<ServerDownload> Downloads { get; } = [];
     public bool IsBusy => State is "processing" or "loading";
     public bool IsIdle => State is "loaded" or "idle";
-    public ServerAdminModel? LoadedModel => IsIdle ? Models.FirstOrDefault(model => model.Id == LoadedModelId) : null;
+    public ServerAdminModel? LoadedModel => IsIdle ? Models.FirstOrDefault(model => model.Loaded == true) : null;
+}
+
+public sealed class ServerDownload
+{
+    public string Id { get; init; } = "";
+    public string Filename { get; init; } = "";
+    public string State { get; init; } = "";
+    public string Detail { get; init; } = "";
+    public bool CanResume => State is "failed" or "paused";
 }
 
 public sealed class ServerAdminModel
@@ -240,6 +255,29 @@ public sealed class ModelInfo
 
     [JsonPropertyName("estimate")]
     public ModelEstimate? Estimate { get; set; }
+
+    [JsonIgnore]
+    public string? Architecture { get; init; }
+    [JsonIgnore] public string? Quantization { get; init; }
+    [JsonIgnore] public string? MtpMarker { get; init; }
+    [JsonIgnore] public string? SpeculativeMode { get; init; }
+    [JsonIgnore] public int? FileCount { get; init; }
+    [JsonIgnore] public bool? Loaded { get; init; }
+    [JsonIgnore] public string ArtifactDescription => string.Join(" · ", new[] {
+        Architecture, Quantization, FileCount > 1 ? $"{FileCount} fragmentos" : null,
+        Loaded.HasValue ? (Loaded.Value ? "En memoria" : "En disco") : null,
+        MtpMarker == "matches_2026_12_07" ? "Cabezal MTP del 7 dic verificado" : null,
+        SpeculativeMode == "disabled" ? "Decodificación convencional" : null
+    }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    [JsonIgnore]
+    public string SizeDescription => SizeBytes switch
+    {
+        <= 0 => "Tamaño no disponible",
+        < 1024 => $"{SizeBytes} B",
+        < 1048576 => $"{SizeBytes / 1024.0:N2} KiB",
+        < 1073741824 => $"{SizeBytes / 1048576.0:N2} MiB",
+        _ => $"{SizeBytes / 1073741824.0:N2} GiB"
+    };
 
     [JsonIgnore]
     public string EstimateDescription => ModelEstimate.Describe(Estimate);

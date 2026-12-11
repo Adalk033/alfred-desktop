@@ -391,7 +391,12 @@ public sealed partial class ModelsPage : Page
                     if (error != null || cancelled || completed) return;
                     DownloadProgressBar.Value = Math.Clamp(percent, 0, 100);
                     DownloadProgressBar.IsIndeterminate = total <= 0;
-                    DownloadProgressText.Text = total>0 ? $"{action} {fileName}: {FormatBytes(current)} / {FormatBytes(total)} ({percent:F1}%)" : $"{action} {fileName}: {FormatBytes(current)} / total desconocido";
+                    string operation = progress.Phase switch
+                    {
+                        "verifying" => "Verificando", "finalizing" => "Finalizando",
+                        "registering" => "Registrando", _ => action
+                    };
+                    DownloadProgressText.Text = total>0 ? $"{operation} {fileName}: {FormatBytes(current)} / {FormatBytes(total)} ({percent:F1}%)" : $"{operation} {fileName}: {FormatBytes(current)} / total desconocido";
                 });
             });
             DownloadProgressText.Text = finalMessage ?? (success
@@ -487,7 +492,7 @@ public sealed partial class ModelsPage : Page
 
         else LlmStatus.Text = "Estado no disponible";
 
-        var models = ModelListHelpers.Deduplicate(await _api.ListModelsAsync());
+        var models = ModelListHelpers.Deduplicate(await _api.ListModelsAsync(includeEstimates: true));
         ModelListView.ItemsSource = models;
         string? preferredName = (VerifiedProfileModelCombo.SelectedItem as ModelInfo)?.Name
             ?? status?.LlmModel;

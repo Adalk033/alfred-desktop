@@ -14,10 +14,15 @@ public sealed partial class AlfredApiClient
         bool scope(string name) => session["scopes"]?.AsArray().Any(item => item?.GetValue<string>() == name) == true;
         if (!scope("system:read")) throw new UnauthorizedAccessException("La sección Servidor requiere el permiso system:read.");
         var statusTask = AdminAsync("api/v1/system/status", cancellationToken: cancellationToken);
-        var modelsTask = AdminAsync("api/v1/models", cancellationToken: cancellationToken);
+        var modelsTask = scope("models:read")
+            ? AdminAsync("api/v1/models", cancellationToken: cancellationToken)
+            : Task.FromResult(new JsonObject());
         var resourcesTask = AdminAsync("api/v1/system/resources", cancellationToken: cancellationToken);
         var policyTask = AdminAsync("api/v1/system/settings", cancellationToken: cancellationToken);
-        await Task.WhenAll(statusTask, modelsTask, resourcesTask, policyTask);
+        var downloadsTask = scope("models:download")
+            ? AdminAsync("api/v1/downloads", cancellationToken: cancellationToken)
+            : Task.FromResult(new JsonObject());
+        await Task.WhenAll(statusTask, modelsTask, resourcesTask, policyTask, downloadsTask);
         if (!ReferenceEquals(profile, Profile) || Profile.ServerRoot.AbsoluteUri != root)
             throw new OperationCanceledException("La conexión cambió durante la consulta.", cancellationToken);
         _session = session;
@@ -27,6 +32,11 @@ public sealed partial class AlfredApiClient
         {
             ServerRoot = root, State = status["state"]?.GetValue<string>() ?? "unknown",
             LoadedModelId = status["loaded_model"]?.GetValue<string>(),
+            CalibrationAvailable = status["calibration_api"]?.GetValue<int>() == 1 && scope("models:read"),
+            CanCalibrate = scope("calibration:manage") && scope("models:manage") && scope("inference:execute"),
+            ActiveRequests = status["scheduler"]?["active"]?.GetValue<int>(),
+            QueuedRequests = status["scheduler"]?["queued"]?.GetValue<int>(),
+            EngineRevision = status["llama_commit"]?.GetValue<string>(),
             Backend = status["backend"]?.GetValue<string>() ?? "unknown",
             Version = status["version"]?.GetValue<string>() ?? "unknown",
             Offline = status["offline"]?.GetValue<bool>() ?? false,
@@ -43,19 +53,50 @@ public sealed partial class AlfredApiClient
         {
             if (entry == null) continue;
             string id = entry["id"]!.GetValue<string>();
-            bool loaded = !result.IsBusy && result.LoadedModelId == id;
+            string publicId = entry["public_id"]?.GetValue<string>() ?? id;
+            bool loaded = !result.IsBusy && (result.LoadedModelId == id || result.LoadedModelId == publicId);
             bool installed = entry["installed"]?.GetValue<bool>() ?? false;
             result.Models.Add(new ServerAdminModel
             {
-                Id = id, AdminId = entry["admin_id"]!.GetValue<string>(),
-                DisplayName = GetModelDisplayName(id, entry["filename"]?.GetValue<string>()),
+                Id = publicId, AdminId = entry["admin_id"]!.GetValue<string>(),
+                DisplayName = GetModelDisplayName(publicId, entry["display_name"]?.GetValue<string>() ?? entry["filename"]?.GetValue<string>()),
                 Installed = installed, Loaded = result.IsBusy ? null : loaded,
                 CanManage = result.CanManageModels,
                 CanLoad = result.CanManageModels && result.IsIdle && installed && !loaded,
                 CanUnload = result.CanManageModels && result.IsIdle && loaded
             });
         }
+        foreach (var job in (await downloadsTask)["data"]?.AsArray() ?? [])
+        {
+            if (job == null) continue;
+            string state = job["state"]!.GetValue<string>();
+            if (state is "completed" or "cancelled") continue;
+            var files = job["files"]?.AsArray() ?? [];
+            var lines = files.OfType<JsonObject>().Select(file =>
+                $"{file["filename"]} · {file["downloaded"]?.GetValue<long>() ?? 0:N0} / {file["size_bytes"]?.GetValue<long>() ?? 0:N0} bytes");
+            string phase = state == "downloading" ? job["phase"]?.GetValue<string>() ?? state : state;
+            result.Downloads.Add(new ServerDownload
+            {
+                Id = job["id"]!.GetValue<string>(), Filename = job["filename"]?.ToString() ?? "",
+                State = state, Detail = string.Join(Environment.NewLine,
+                    new[] { phase, job["error_message"]?.ToString() }.Concat(lines).Where(line => !string.IsNullOrEmpty(line)))
+            });
+        }
+        if (result.LoadedModel is ServerAdminModel loadedModel) result.LoadedModelId = loadedModel.Id;
         return result;
+    }
+
+    public Task<JsonObject> ReadCalibrationAsync(string adminId, CancellationToken token)
+        => AdminAsync(ServerModelRoute(adminId) + "/calibration", cancellationToken: token);
+    public Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token)
+        => AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post, new JsonObject(), token);
+    public Task<JsonObject> CancelCalibrationAsync(string adminId, CancellationToken token)
+        => AdminAsync(ServerModelRoute(adminId) + "/calibration/cancel", HttpMethod.Post, new JsonObject(), token);
+
+    public Task<JsonObject> ResumeDownloadAsync(string id, CancellationToken token)
+    {
+        if (!Regex.IsMatch(id, "^dl_[a-f0-9]{16}$")) throw new ArgumentException("ID de descarga inválido.");
+        return AdminAsync("api/v1/downloads/" + id + "/resume", HttpMethod.Post, new JsonObject(), token);
     }
 
     private static string ServerModelRoute(string adminId)

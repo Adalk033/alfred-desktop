@@ -14,6 +14,7 @@ public sealed partial class ServerPage : Page
     private readonly DispatcherTimer _timer;
     private bool _refreshing, _busy, _policyInitialized, _policyDirty, _loadingPolicy;
     private int _generation;
+    private string? _calibrating;
     public UiPreferences Prefs => UiPreferences.Instance;
 
     public ServerPage()
@@ -68,6 +69,9 @@ public sealed partial class ServerPage : Page
             ConnectionInfoBar.IsOpen = false;
             StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
             BackendText.Text = $"Server {snapshot.Version} · {snapshot.Backend} · {(snapshot.Offline ? "Modo offline" : "Red habilitada")} · {snapshot.UptimeSeconds / 60:N1} min activo";
+            SchedulerText.Text = snapshot.ActiveRequests.HasValue && snapshot.QueuedRequests.HasValue
+                ? $"{snapshot.ActiveRequests} solicitudes activas · {snapshot.QueuedRequests} en cola · llama.cpp {snapshot.EngineRevision}"
+                : "Cola de inferencia no disponible";
             BusyHintText.Visibility = snapshot.IsBusy ? Visibility.Visible : Visibility.Collapsed;
             LoadedNameText.Text = snapshot.IsBusy ? "Modelo en ejecución no informado" : snapshot.LoadedModelId == null ? "Ningún modelo en memoria" :
                 snapshot.LoadedModel?.DisplayName ?? _api.GetModelDisplayName(snapshot.LoadedModelId);
@@ -85,13 +89,28 @@ public sealed partial class ServerPage : Page
                 try { IdleSecondsBox.Value = snapshot.IdleTimeoutSeconds; _policyInitialized = true; }
                 finally { _loadingPolicy = false; }
             }
+            CalibrationPanel.Visibility = snapshot.CalibrationAvailable ? Visibility.Visible : Visibility.Collapsed;
+            string? selectedCalibration = CalibrationModel.SelectedValue as string;
+            var oldChoices = CalibrationModel.ItemsSource as List<ServerAdminModel>;
+            if (oldChoices == null || !oldChoices.Select(m => (m.AdminId, m.DisplayName))
+                .SequenceEqual(snapshot.Models.Select(m => (m.AdminId, m.DisplayName))))
+            {
+                CalibrationModel.ItemsSource = snapshot.Models;
+                CalibrationModel.SelectedValue = selectedCalibration;
+            }
+            RunCalibration.Visibility = CancelCalibration.Visibility = snapshot.CanCalibrate ? Visibility.Visible : Visibility.Collapsed;
             ServerModelsList.ItemsSource = snapshot.Models;
+            ServerDownloadsList.ItemsSource = snapshot.Downloads;
+            DownloadsPanel.Visibility = snapshot.Downloads.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             UpdatedText.Text = "Última lectura: " + DateTime.Now.ToString("HH:mm:ss");
         }
         catch (Exception error)
         {
             if (!Current(generation)) return;
             _snapshot = null;
+            CalibrationPanel.Visibility = Visibility.Collapsed;
+            DownloadsPanel.Visibility = Visibility.Collapsed;
+            SchedulerText.Text = "";
             StateText.Text = "Estado no disponible";
             LoadedNameText.Text = "No se pudo consultar el estado global";
             LoadedIdText.Text = "";
@@ -121,6 +140,7 @@ public sealed partial class ServerPage : Page
     {
         UnloadLoadedButton.Visibility = _snapshot?.CanManageModels == true ? Visibility.Visible : Visibility.Collapsed;
         PolicyEditor.Visibility = _snapshot?.CanManageSystem == true ? Visibility.Visible : Visibility.Collapsed;
+        ServerDownloadsList.IsEnabled = !_busy && !_refreshing && _snapshot != null;
         ServerModelsList.IsEnabled = !_busy && !_refreshing && _snapshot != null;
         UnloadLoadedButton.IsEnabled = !_busy && !_refreshing && _snapshot?.LoadedModel?.CanUnload == true;
         IdleSecondsBox.IsEnabled = !_busy && _snapshot?.CanManageSystem == true;
@@ -157,6 +177,84 @@ public sealed partial class ServerPage : Page
             OperationInfoBar.Message = "No se confirmó la operación. Actualiza el estado del Server. " + error.Message;
         }
         finally { _busy = false; if (Current(generation)) UpdateActions(); }
+    }
+
+    private void OnCalibrationSelection(object sender, SelectionChangedEventArgs args)
+    {
+        CalibrationResult.Text = "";
+        SetCalibrationActions();
+    }
+
+    private void SetCalibrationActions()
+    {
+        bool selected = CalibrationModel.SelectedValue is string;
+        CalibrationModel.IsEnabled = _calibrating == null;
+        RunCalibration.IsEnabled = selected && _calibrating == null;
+        ReadCalibration.IsEnabled = CancelCalibration.IsEnabled = selected;
+    }
+
+    private async Task CalibrationAction(string action)
+    {
+        if (_api == null || _lifetime == null || CalibrationModel.SelectedValue is not string id) return;
+        int generation = _generation;
+        try
+        {
+            if (action == "run")
+            {
+                if (_calibrating != null) return;
+                _calibrating = id;
+                SetCalibrationActions();
+                CalibrationResult.Text = "Medición en curso…";
+                await _api.RunCalibrationAsync(id, _lifetime.Token);
+            }
+            else if (action == "cancel") await _api.CancelCalibrationAsync(id, _lifetime.Token);
+            var result = await _api.ReadCalibrationAsync(id, _lifetime.Token);
+            if (!Current(generation) || !Equals(CalibrationModel.SelectedValue, id)) return;
+            var last = result["last_run"];
+            var record = result["record"];
+            CalibrationResult.Text = $"Registro {result["state"]} · Ejecución {last?["state"]?.ToString() ?? "sin mediciones"}";
+            if (last != null) CalibrationResult.Text += $" · {last["completed"]}/6";
+            if (record != null) CalibrationResult.Text += $" · {record["decode_tps_median"]?.GetValue<double>():F2} tokens/s · contexto asignado {record["allocated_context"]}";
+            if (last?["reason"] is { } reason) CalibrationResult.Text += " · " + reason;
+        }
+        catch (Exception error)
+        {
+            if (Current(generation) && Equals(CalibrationModel.SelectedValue, id)) CalibrationResult.Text = error.Message;
+        }
+        finally
+        {
+            if (action == "run") _calibrating = null;
+            if (Current(generation)) SetCalibrationActions();
+        }
+    }
+
+    private async void OnReadCalibration(object sender, RoutedEventArgs args) => await CalibrationAction("read");
+    private async void OnRunCalibration(object sender, RoutedEventArgs args) => await CalibrationAction("run");
+    private async void OnCancelCalibration(object sender, RoutedEventArgs args) => await CalibrationAction("cancel");
+
+    private async void OnResumeDownload(object sender, RoutedEventArgs args)
+    {
+        if (_api == null || _busy || _refreshing || _lifetime == null ||
+            sender is not Button { Tag: ServerDownload job } || !job.CanResume) return;
+        int generation = _generation;
+        _busy = true;
+        UpdateActions();
+        try
+        {
+            await _api.ResumeDownloadAsync(job.Id, _lifetime.Token);
+        }
+        catch (Exception error)
+        {
+            if (!Current(generation)) return;
+            OperationInfoBar.Severity = InfoBarSeverity.Error;
+            OperationInfoBar.Message = error.Message;
+            OperationInfoBar.IsOpen = true;
+        }
+        finally
+        {
+            _busy = false;
+            if (Current(generation)) await RefreshAsync();
+        }
     }
 
     private async void OnLoadModel(object sender, RoutedEventArgs args)

@@ -12,13 +12,20 @@ public sealed partial class AlfredApiClient
     private string DisplayNameKey(string modelId) => Profile.ServerRoot.AbsoluteUri + "|" + modelId;
 
     public string? GetModelDisplayNameOverride(string modelId)
-        => _store.Read(state => state.ModelDisplayNames.GetValueOrDefault(DisplayNameKey(modelId)));
+    {
+        var entry = _models.GetValueOrDefault(modelId);
+        string primary = DisplayNameKey(entry?["public_id"]?.GetValue<string>() ?? modelId);
+        string previous = DisplayNameKey(entry?["id"]?.GetValue<string>() ?? modelId);
+        return _store.Read(state => state.ModelDisplayNames.GetValueOrDefault(primary)
+            ?? state.ModelDisplayNames.GetValueOrDefault(previous));
+    }
 
     public string GetModelDisplayName(string modelId, string? filename = null)
     {
         string? saved = GetModelDisplayNameOverride(modelId);
         if (!string.IsNullOrWhiteSpace(saved)) return saved;
-        filename ??= _models.GetValueOrDefault(modelId)?["filename"]?.GetValue<string>();
+        var manifest = _models.GetValueOrDefault(modelId);
+        filename ??= manifest?["display_name"]?.GetValue<string>() ?? manifest?["filename"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(filename)) return modelId;
         return filename.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) ? filename[..^5] : filename;
     }
@@ -29,9 +36,12 @@ public sealed partial class AlfredApiClient
         string name = displayName?.Trim() ?? "";
         if (name.Length > 80 || name.Any(char.IsControl))
             throw new ArgumentException("Usa hasta 80 caracteres, sin saltos de línea ni caracteres de control.");
-        string key = DisplayNameKey(modelId);
+        var entry = _models.GetValueOrDefault(modelId);
+        string key = DisplayNameKey(entry?["public_id"]?.GetValue<string>() ?? modelId);
+        string previous = DisplayNameKey(entry?["id"]?.GetValue<string>() ?? modelId);
         _store.Update(state =>
         {
+            state.ModelDisplayNames.Remove(previous);
             if (name.Length == 0) state.ModelDisplayNames.Remove(key);
             else state.ModelDisplayNames[key] = name;
             return true;
@@ -50,7 +60,7 @@ public sealed partial class AlfredApiClient
             new JsonObject { ["id"] = id, ["path"] = path }, cancellationToken);
     }
 
-    public async Task<List<ModelInfo>> ListModelsAsync()
+    public async Task<List<ModelInfo>> ListModelsAsync(bool includeEstimates = false)
     {
         var catalog = await AdminAsync("v1/models");
         var result = new List<ModelInfo>();
@@ -58,14 +68,34 @@ public sealed partial class AlfredApiClient
         try
         {
             var installed = await AdminAsync("api/v1/models");
-            foreach (var model in installed["data"]?.AsArray() ?? []) if (model is JsonObject item) _models[item["id"]!.GetValue<string>()] = (JsonObject)item.DeepClone();
+            foreach (var item in (installed["data"]?.AsArray() ?? []).OfType<JsonObject>())
+            {
+                string internalId = item["id"]!.GetValue<string>();
+                _models[internalId] = item;
+                if (item["public_id"]?.GetValue<string>() is string publicId)
+                    _models[publicId] = item;
+            }
         }
         catch (ServerApiException error) when (error.Status is 403 or 404) { }
         foreach (var model in catalog["data"]?.AsArray() ?? [])
         {
             string id = model!["id"]!.GetValue<string>();
-            long size = _models.GetValueOrDefault(id)?["total_size_bytes"]?.GetValue<long>() ?? 0;
-            result.Add(new ModelInfo { Name = id, Path = id, DisplayName = GetModelDisplayName(id), SizeBytes = size, SizeGb = Math.Round(size / 1073741824.0, 2), CanDelete = HasScope("models:delete") });
+            var manifest = _models.GetValueOrDefault(id);
+            long size = manifest?["total_size_bytes"]?.GetValue<long>() ?? 0;
+            var estimate = includeEstimates && size > 0 && HasScope("system:read")
+                ? await EstimateModelAsync(size) : null;
+            result.Add(new ModelInfo
+            {
+                Name = id, Path = id, DisplayName = GetModelDisplayName(id, model["display_name"]?.GetValue<string>()),
+                Architecture = manifest?["metadata"]?["architecture"]?.GetValue<string>(),
+                Quantization = manifest?["metadata"]?["quantization"]?.GetValue<string>(),
+                MtpMarker = manifest?["metadata"]?["mtp_head_marker"]?["status"]?.GetValue<string>(),
+                SpeculativeMode = manifest?["metadata"]?["speculative_decoding"]?["mode"]?.GetValue<string>(),
+                FileCount = manifest?["files"]?.AsArray().Count,
+                Loaded = manifest?["loaded"]?.GetValue<bool>(),
+                SizeBytes = size, SizeGb = Math.Round(size / 1073741824.0, 2),
+                Estimate = estimate?.Estimate, CanDelete = _models.ContainsKey(id) && HasScope("models:delete")
+            });
         }
         if (Profile.Model.Length == 0 && result.Count > 0) Profile.Model = result[0].Name;
         return result;

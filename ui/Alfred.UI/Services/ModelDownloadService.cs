@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 namespace Alfred.UI.Services;
 public sealed class DownloadProgress
 {
+    public string? Phase { get; set; }
     public long BytesDownloaded {get;set;}public long TotalBytes {get;set;}
     public double Percentage=>TotalBytes>0 ? BytesDownloaded*100.0/TotalBytes : 0;
     public bool IsCompleted {get;set;}public bool IsCancelled {get;set;}public string? Error {get;set;}
@@ -21,7 +22,7 @@ public sealed class ModelDownloadService : IDisposable
     {
         var catalog=await (api ?? throw new IOException("Sin conexión.")).AdminAsync("api/v1/models");installed.Clear();
         foreach(var row in catalog["data"]!.AsArray())
-            if(row?["installed"]?.GetValue<bool>()==true)installed[row["filename"]!.GetValue<string>()]=row["id"]!.GetValue<string>();
+            if(row?["installed"]?.GetValue<bool>()==true)installed[row["filename"]!.GetValue<string>()]=(row["public_id"] ?? row["id"])!.GetValue<string>();
     }
     public bool IsModelDownloaded(string fileName)=>installed.ContainsKey(Path.GetFileName(fileName));
     public async Task<string> ResolveModelIdAsync(string fileName)
@@ -38,7 +39,7 @@ public sealed class ModelDownloadService : IDisposable
             while(true)
             {
                 string state=job["state"]!.GetValue<string>();
-                var progress=new DownloadProgress {BytesDownloaded=job["bytes_downloaded"]?.GetValue<long>() ?? 0,TotalBytes=job["total_bytes"]?.GetValue<long>() ?? 0,
+                var progress=new DownloadProgress {Phase=job["phase"]?.GetValue<string>(),BytesDownloaded=job["bytes_downloaded"]?.GetValue<long>() ?? 0,TotalBytes=job["total_bytes"]?.GetValue<long>() ?? 0,
                     IsCompleted=state=="completed",IsCancelled=state=="cancelled",Error=state is "failed" or "paused" ? job["error_code"]?.GetValue<string>() ?? state : null};
                 onProgress(progress);
                 if(progress.IsCompleted){await RefreshInstalledAsync();return true;}
