@@ -1,10 +1,16 @@
-# Alfred Desktop 1.0.5
+# Alfred Desktop 1.0.6
 
-## Novedades de 1.0.5
+## Novedades de 1.0.6
+
+- En **Servidor → Acceso a red privada** puedes consultar el estado de HTTPS y los cambios pendientes de reinicio con `system:read`. Esta función requiere Alfred Server 1.0.5 compilado con soporte TLS nativo.
+- Con conexión directa a loopback y permiso `system:manage`, puedes guardar la IPv4 del servidor, el puerto y los clientes permitidos. Prepara primero un certificado válido para esa IP. Los cambios se aplican al reiniciar Server.
+- El panel muestra la identidad del ejecutable, la asignación efectiva de recursos y los contadores MTP cuando el servidor los proporciona. Puedes actualizar manualmente o cada 5, 10 o 30 segundos.
+
+## Catálogo y calibración
 
 - El catálogo muestra nombres legibles, alias y el tamaño conjunto de los fragmentos GGUF. Elige la unidad según el tamaño del archivo.
 - El panel de servidor muestra la revisión del motor, los recursos, la actividad y la cola. Con los permisos correspondientes permite consultar, iniciar y cancelar calibraciones.
-- Para usar estas funciones con Alfred Server 1.0.4, comprueba que la clave dispone de `system:read` y `models:read`. Ejecutar calibraciones requiere además `calibration:manage`, `models:manage` e `inference:execute`. Actualizar Desktop mantiene independiente la instalación del servidor.
+- Para usar estas funciones con Alfred Server 1.0.5, comprueba que la clave dispone de `system:read` y `models:read`. Ejecutar calibraciones requiere además `calibration:manage`, `models:manage` e `inference:execute`. Actualizar Desktop mantiene independiente la instalación del servidor.
 
 ## Compilación
 
@@ -16,7 +22,7 @@ Cliente WinUI independiente, .NET 11. Fuentes administradas y assets en `ui/Alfr
 
 Los paquetes NuGet están fijados en el proyecto. No se requiere un checkout de Server para compilar. El ejecutable resultante es `ui/Alfred.UI/bin/x64/Release/net11.0-windows10.0.19041.0/win-x64/Alfred.Desktop.exe`. La carpeta `H:` de referencia no es obligatoria. No incorpora servicio ni motor embebido.
 
-Para generar el setup independiente Windows x64: `./installer.ps1 -NoRestore` (omitir `-NoRestore` si todavía faltan paquetes restaurados). Compila Release autocontenido y genera `out/installers/<ejecución>/Alfred-Desktop-v<versión>-win-x64-setup.exe` (actualmente 1.0.5). Requiere Inno Setup 6/7 o `-InnoCompiler <ISCC.exe>`; `-SkipBuild` empaqueta un Release existente. Incluye .NET, Windows App SDK, PDFium y Visual C++ app-local. Instala por usuario, con entrada propia de Windows y desinstalador. [Instalación y conexión](docs/INSTALLATION.md), [correcciones](docs/RELEASE_NOTES.md).
+Para generar el setup independiente Windows x64: `./installer.ps1 -NoRestore` (omitir `-NoRestore` si todavía faltan paquetes restaurados). Compila Release autocontenido y genera `out/installers/<ejecución>/Alfred-Desktop-v<versión>-win-x64-setup.exe` (actualmente 1.0.6). Requiere Inno Setup 6/7 o `-InnoCompiler <ISCC.exe>`; `-SkipBuild` empaqueta un Release existente. Incluye .NET, Windows App SDK, PDFium y Visual C++ app-local. Instala por usuario, con entrada propia de Windows y desinstalador. [Instalación y conexión](docs/INSTALLATION.md), [correcciones](docs/RELEASE_NOTES.md).
 
 La sección [Servidor](docs/SERVER_ADMIN.md) permite observar el modelo global cargado por cualquier cliente, cargar/liberar modelos y administrar la política de inactividad, sin cambiar la selección del chat. Usa exclusivamente la API existente y los permisos de la clave activa.
 
