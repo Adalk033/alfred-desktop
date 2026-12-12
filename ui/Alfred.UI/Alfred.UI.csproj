@@ -6,7 +6,7 @@
     <WindowsSdkPackageVersion>10.0.19041.48</WindowsSdkPackageVersion>
     <RootNamespace>Alfred.UI</RootNamespace>
     <AssemblyName>Alfred.Desktop</AssemblyName>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Platforms>x64</Platforms>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
