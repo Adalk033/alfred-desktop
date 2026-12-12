@@ -399,13 +399,13 @@
                                    Header="Temperatura"
                                    Minimum="0" Maximum="2"
                                    SpinButtonPlacementMode="Inline"
-                                   SmallChange="0.05" LargeChange="0.1" />
+                                   SmallChange="0.01" LargeChange="0.1" />
 
                         <NumberBox x:Name="TopPBox" Grid.Row="0" Grid.Column="1"
                                    Header="Top P"
                                    Minimum="0" Maximum="1"
                                    SpinButtonPlacementMode="Inline"
-                                   SmallChange="0.05" LargeChange="0.1" />
+                                   SmallChange="0.01" LargeChange="0.1" />
 
                         <NumberBox x:Name="MaxTokensBox" Grid.Row="1" Grid.Column="0"
                                    Header="Máximo de tokens"
@@ -564,7 +564,7 @@
                                            Header="Penalización de repetición (1.0 = desactivada)"
                                            Minimum="0.5" Maximum="2"
                                            SpinButtonPlacementMode="Inline"
-                                           SmallChange="0.05" LargeChange="0.1" />
+                                           SmallChange="0.01" LargeChange="0.1" />
 
                                 <NumberBox x:Name="RepeatLastNBox" Grid.Row="1" Grid.Column="1"
                                            Header="Últimos tokens para repetición (-1 = contexto, 0 = desactivado)"

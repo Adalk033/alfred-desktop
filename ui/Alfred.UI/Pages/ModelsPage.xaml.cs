@@ -139,6 +139,11 @@ public sealed partial class ModelsPage : Page
 
         try
         {
+            if (Uri.TryCreate(query, UriKind.Absolute, out _))
+            {
+                await LoadGgufFiles(query);
+                return;
+            }
             var repos = await _hf.SearchGgufReposAsync(query);
 
             if (repos.Count == 0)
@@ -201,6 +206,7 @@ public sealed partial class ModelsPage : Page
     private async Task LoadGgufFiles(string repoId)
     {
         var files = await _hf.ListGgufFilesAsync(repoId);
+        repoId = HuggingFaceService.ParseModelId(repoId);
 
         if (files.Count == 0)
         {

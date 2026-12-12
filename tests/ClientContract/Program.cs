@@ -12,6 +12,16 @@ static byte[] Envelope(string value, byte[] key)
     using var aes = new AesGcm(key, 16); aes.Encrypt(nonce, plaintext, ciphertext, tag); return [.. nonce, .. ciphertext, .. tag];
 }
 var results = new List<object>();
+Check(HuggingFaceService.ParseLink("https://huggingface.co/org/repo/tree/v2") == ("org/repo", "v2", null), "tree revision");
+foreach (var verb in new[] { "blob", "resolve" })
+    Check(HuggingFaceService.ParseLink($"https://huggingface.co/org/repo/{verb}/main/sub/q.gguf?download=true")
+        == ("org/repo", "main", "sub/q.gguf"), "GGUF link");
+foreach (var url in new[] { "https://huggingface.co@localhost/a/b", "https://huggingface.co/a/b/blob/main/../x.gguf",
+                             "https://huggingface.co:8888/a/b", "https://huggingface.co/a/b/blob/main/x.exe" })
+{
+    try { HuggingFaceService.ParseLink(url); throw new Exception("Invalid URL accepted"); }
+    catch (ArgumentException) { }
+}
 byte[] PdfFixture()
 {
     string stream = "BT /F1 12 Tf 72 720 Td (Alfred client PDF fixture) Tj ET";
