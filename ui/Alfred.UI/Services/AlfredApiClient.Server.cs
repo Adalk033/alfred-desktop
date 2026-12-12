@@ -37,6 +37,7 @@ public sealed partial class AlfredApiClient
             ActiveRequests = status["scheduler"]?["active"]?.GetValue<int>(),
             QueuedRequests = status["scheduler"]?["queued"]?.GetValue<int>(),
             EngineRevision = status["llama_commit"]?.GetValue<string>(),
+            BinarySha256 = status["binary_sha256"]?.GetValue<string>(),
             Backend = status["backend"]?.GetValue<string>() ?? "unknown",
             Version = status["version"]?.GetValue<string>() ?? "unknown",
             Offline = status["offline"]?.GetValue<bool>() ?? false,

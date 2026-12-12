@@ -22,6 +22,7 @@ public sealed partial class ServerPage : Page
         InitializeComponent();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _timer.Tick += async (_, _) => await RefreshAsync();
+        RefreshRate.SelectionChanged += (_, _) => ConfigurePolling();
         Unloaded += (_, _) => StopMonitoring();
     }
 
@@ -32,8 +33,17 @@ public sealed partial class ServerPage : Page
         _lifetime = new CancellationTokenSource();
         ++_generation;
         ServerUrlText.Text = _api?.Profile.ServerRoot.AbsoluteUri ?? "Configura la conexión en Configuración.";
-        _timer.Start();
+        ConfigurePolling();
         await RefreshAsync();
+    }
+
+    private void ConfigurePolling()
+    {
+        _timer.Stop();
+        if (_lifetime == null || RefreshRate.SelectedItem is not ComboBoxItem item ||
+            !int.TryParse(item.Tag?.ToString(), out var seconds) || seconds <= 0) return;
+        _timer.Interval = TimeSpan.FromSeconds(seconds);
+        _timer.Start();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs args)
@@ -70,7 +80,8 @@ public sealed partial class ServerPage : Page
             StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
             BackendText.Text = $"Server {snapshot.Version} · {snapshot.Backend} · {(snapshot.Offline ? "Modo offline" : "Red habilitada")} · {snapshot.UptimeSeconds / 60:N1} min activo";
             SchedulerText.Text = snapshot.ActiveRequests.HasValue && snapshot.QueuedRequests.HasValue
-                ? $"{snapshot.ActiveRequests} solicitudes activas · {snapshot.QueuedRequests} en cola · llama.cpp {snapshot.EngineRevision}"
+                ? $"{snapshot.ActiveRequests} solicitudes activas · {snapshot.QueuedRequests} en cola · llama.cpp {snapshot.EngineRevision}" +
+                  (snapshot.BinarySha256 is { Length: 64 } hash ? $"\nSHA-256 del servidor · {hash}" : "")
                 : "Cola de inferencia no disponible";
             BusyHintText.Visibility = snapshot.IsBusy ? Visibility.Visible : Visibility.Collapsed;
             LoadedNameText.Text = snapshot.IsBusy ? "Modelo en ejecución no informado" : snapshot.LoadedModelId == null ? "Ningún modelo en memoria" :

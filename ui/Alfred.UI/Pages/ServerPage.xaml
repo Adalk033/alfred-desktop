@@ -17,8 +17,12 @@
                 <Button Content="Actualizar" Click="OnRefresh" />
                 <TextBlock x:Name="UpdatedText" Text="Consultando Server…" VerticalAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
-            <TextBlock Text="Actualización automática cada 10 segundos mientras esta sección está abierta." FontSize="12"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+            <ComboBox x:Name="RefreshRate" Header="Actualización mientras esta sección está abierta" SelectedIndex="1">
+                <ComboBoxItem Content="Cada 5 segundos" Tag="5" />
+                <ComboBoxItem Content="Cada 10 segundos" Tag="10" />
+                <ComboBoxItem Content="Cada 30 segundos" Tag="30" />
+                <ComboBoxItem Content="Solo manual" Tag="0" />
+            </ComboBox>
             <InfoBar x:Name="ConnectionInfoBar" IsOpen="False" IsClosable="False" Severity="Warning" />
             <InfoBar x:Name="OperationInfoBar" IsOpen="False" IsClosable="True" />
 
@@ -27,7 +31,7 @@
                     <TextBlock Text="Estado global del motor" FontSize="16" FontWeight="SemiBold" />
                     <TextBlock x:Name="StateText" Text="Estado no disponible" FontWeight="SemiBold" />
                     <TextBlock x:Name="BackendText" TextWrapping="Wrap" />
-                    <TextBlock x:Name="SchedulerText" TextWrapping="Wrap" />
+                    <TextBlock x:Name="SchedulerText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     <TextBlock x:Name="LoadedNameText" Text="Modelo residente no disponible" TextWrapping="Wrap" FontSize="16" />
                     <TextBlock x:Name="LoadedIdText" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="BusyHintText" Visibility="Collapsed" TextWrapping="Wrap"
