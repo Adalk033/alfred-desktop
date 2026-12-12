@@ -57,6 +57,8 @@ public sealed partial class AlfredApiClient
             ActiveRequests = status["scheduler"]?["active"]?.GetValue<int>(),
             QueuedRequests = status["scheduler"]?["queued"]?.GetValue<int>(),
             EngineRevision = status["llama_commit"]?.GetValue<string>(),
+            PrivateNetwork = status["private_network"] as JsonObject,
+            OpenSsl = status["openssl"]?.GetValue<string>(),
             BinarySha256 = status["binary_sha256"]?.GetValue<string>(),
             AllocationDetail = DescribeAllocation(status),
             Backend = status["backend"]?.GetValue<string>() ?? "unknown",
@@ -133,6 +135,24 @@ public sealed partial class AlfredApiClient
 
     public Task<JsonObject> UnloadServerModelAsync(string adminId, CancellationToken cancellationToken = default)
         => AdminAsync(ServerModelRoute(adminId) + "/unload", HttpMethod.Post, new JsonObject(), cancellationToken);
+
+    public Task<JsonObject> StagePrivateNetworkAsync(bool enable, string host, double port, string allowed, CancellationToken token)
+    {
+        if (!Profile.ServerRoot.IsLoopback) throw new InvalidOperationException("Usa una conexión local directa.");
+        var body = new JsonObject { ["enabled"] = enable };
+        if (enable)
+        {
+            if (!double.IsFinite(port) || port != Math.Truncate(port) || port is < 1 or > 65535)
+                throw new ArgumentException("El puerto debe estar entre 1 y 65535.");
+            body["host"] = host.Trim();
+            body["port"] = (int)port;
+            var clients = new JsonArray();
+            foreach (string ip in allowed.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                clients.Add(ip);
+            body["allowed_clients"] = clients;
+        }
+        return AdminAsync("api/v1/system/private-network", HttpMethod.Patch, body, token);
+    }
 
     public Task<JsonObject> SetServerIdleTimeoutAsync(int seconds, CancellationToken cancellationToken = default)
     {

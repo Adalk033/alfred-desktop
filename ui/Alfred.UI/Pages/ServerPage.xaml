@@ -17,6 +17,19 @@
                 <Button Content="Actualizar" Click="OnRefresh" />
                 <TextBlock x:Name="UpdatedText" Text="Consultando Server…" VerticalAlignment="Center" TextWrapping="Wrap" />
             </StackPanel>
+            <Expander Header="Acceso a red privada" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="NetworkState" TextWrapping="Wrap" Text="Esperando diagnóstico del servidor" />
+                    <StackPanel x:Name="NetworkEditor" Visibility="Collapsed" Spacing="8">
+                        <TextBlock TextWrapping="Wrap" Text="HTTP permanece local. HTTPS requiere un certificado para la IP elegida. Los cambios se aplican al reiniciar Alfred Server." />
+                        <TextBox x:Name="PrivateHost" Header="IPv4 privada del servidor" />
+                        <NumberBox x:Name="PrivatePort" Header="Puerto HTTPS" Minimum="1" Maximum="65535" Value="8443" />
+                        <TextBox x:Name="PrivatePeers" Header="IPv4 autorizadas, separadas por comas" />
+                        <Button Content="Activar HTTPS al reiniciar" Tag="enable" Click="OnNetworkChange" />
+                        <Button Content="Desactivar HTTPS al reiniciar" Tag="disable" Click="OnNetworkChange" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
             <ComboBox x:Name="RefreshRate" Header="Actualización mientras esta sección está abierta" SelectedIndex="1">
                 <ComboBoxItem Content="Cada 5 segundos" Tag="5" />
                 <ComboBoxItem Content="Cada 10 segundos" Tag="10" />

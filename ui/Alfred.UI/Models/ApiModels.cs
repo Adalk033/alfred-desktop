@@ -194,6 +194,8 @@ public sealed class ServerAdminSnapshot
     public int? ActiveRequests { get; init; }
     public int? QueuedRequests { get; init; }
     public string? EngineRevision { get; init; }
+    public System.Text.Json.Nodes.JsonObject? PrivateNetwork { get; init; }
+    public string? OpenSsl { get; init; }
     public string? BinarySha256 { get; init; }
     public string AllocationDetail { get; init; } = "";
     public string Backend { get; init; } = "";

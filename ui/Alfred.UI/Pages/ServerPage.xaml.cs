@@ -76,6 +76,23 @@ public sealed partial class ServerPage : Page
             var snapshot = await _api.GetServerAdminSnapshotAsync(deadline.Token);
             if (!Current(generation)) return;
             _snapshot = snapshot;
+            var network = snapshot.PrivateNetwork;
+            var active = network?["active"];
+            var next = network?["next_start"];
+            NetworkState.Text = network == null ? "El servidor no informa compatibilidad con HTTPS nativo." :
+                (active?["enabled"]?.GetValue<bool>() == true
+                    ? $"TLS 1.3 · {active["host"]}:{active["port"]} · {active["allowed_clients"]?.AsArray().Count} clientes autorizados"
+                    : "HTTPS nativo desactivado") + $" · {snapshot.OpenSsl}" +
+                (network["restart_required"]?.GetValue<bool>() == true ? "\nCambio pendiente de reinicio" : "");
+            NetworkEditor.Visibility = network != null && snapshot.CanManageSystem && _api.Profile.ServerRoot.IsLoopback
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (!_networkInitialized && network != null)
+            {
+                PrivateHost.Text = next?["host"]?.ToString() ?? "";
+                PrivatePort.Value = next?["port"]?.GetValue<int>() ?? 8443;
+                PrivatePeers.Text = string.Join(", ", next?["allowed_clients"]?.AsArray().Select(x => x!.ToString()) ?? []);
+                _networkInitialized = true;
+            }
             AllocationText.Text = snapshot.AllocationDetail;
             ConnectionInfoBar.IsOpen = false;
             StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
@@ -281,6 +298,33 @@ public sealed partial class ServerPage : Page
 
     private void OnIdleDraftChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     { if (!_loadingPolicy && _policyInitialized) _policyDirty = true; }
+
+    private bool _networkInitialized;
+    private async void OnNetworkChange(object sender, RoutedEventArgs args)
+    {
+        if (_api == null || _lifetime == null || _busy || _refreshing || _snapshot?.CanManageSystem != true) return;
+        int generation = _generation;
+        _busy = true;
+        try
+        {
+            bool enable = sender is Button { Tag: "enable" };
+            await _api.StagePrivateNetworkAsync(enable, PrivateHost.Text, PrivatePort.Value, PrivatePeers.Text, _lifetime.Token);
+            if (!Current(generation)) return;
+            OperationInfoBar.Severity = InfoBarSeverity.Success;
+            OperationInfoBar.Message = "Configuración guardada para el próximo inicio del servidor.";
+            OperationInfoBar.IsOpen = true;
+            _busy = false;
+            await RefreshAsync();
+        }
+        catch (Exception error)
+        {
+            if (!Current(generation)) return;
+            OperationInfoBar.Severity = InfoBarSeverity.Error;
+            OperationInfoBar.Message = error.Message;
+            OperationInfoBar.IsOpen = true;
+        }
+        finally { _busy = false; }
+    }
 
     private async void OnSavePolicy(object sender, RoutedEventArgs args)
     {
