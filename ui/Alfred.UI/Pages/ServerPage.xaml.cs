@@ -76,6 +76,7 @@ public sealed partial class ServerPage : Page
             var snapshot = await _api.GetServerAdminSnapshotAsync(deadline.Token);
             if (!Current(generation)) return;
             _snapshot = snapshot;
+            AllocationText.Text = snapshot.AllocationDetail;
             ConnectionInfoBar.IsOpen = false;
             StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
             BackendText.Text = $"Server {snapshot.Version} · {snapshot.Backend} · {(snapshot.Offline ? "Modo offline" : "Red habilitada")} · {snapshot.UptimeSeconds / 60:N1} min activo";
@@ -122,6 +123,7 @@ public sealed partial class ServerPage : Page
             CalibrationPanel.Visibility = Visibility.Collapsed;
             DownloadsPanel.Visibility = Visibility.Collapsed;
             SchedulerText.Text = "";
+            AllocationText.Text = "";
             StateText.Text = "Estado no disponible";
             LoadedNameText.Text = "No se pudo consultar el estado global";
             LoadedIdText.Text = "";

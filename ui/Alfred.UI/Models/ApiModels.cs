@@ -195,6 +195,7 @@ public sealed class ServerAdminSnapshot
     public int? QueuedRequests { get; init; }
     public string? EngineRevision { get; init; }
     public string? BinarySha256 { get; init; }
+    public string AllocationDetail { get; init; } = "";
     public string Backend { get; init; } = "";
     public string Version { get; init; } = "";
     public bool Offline { get; init; }

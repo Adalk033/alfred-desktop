@@ -12,6 +12,13 @@ static byte[] Envelope(string value, byte[] key)
     using var aes = new AesGcm(key, 16); aes.Encrypt(nonce, plaintext, ciphertext, tag); return [.. nonce, .. ciphertext, .. tag];
 }
 var results = new List<object>();
+var allocation = JsonNode.Parse("""
+    {"state":"loaded","resource_plan":{"allocation_verified":true,"effective":{"mtp_draft_tokens":3},
+    "speculative_mode_effective":"mtp","speculative_metrics":{"draft_tokens_accepted":8,"draft_tokens_generated":10,"draft_acceptance_rate":0.8}}}
+    """)!.AsObject();
+Check(AlfredApiClient.DescribeAllocation(allocation).Contains("8 de 10"), "Draft counters");
+allocation["state"] = "processing";
+Check(AlfredApiClient.DescribeAllocation(allocation) == "", "Stale allocation when busy");
 Check(HuggingFaceService.ParseLink("https://huggingface.co/org/repo/tree/v2") == ("org/repo", "v2", null), "tree revision");
 foreach (var verb in new[] { "blob", "resolve" })
     Check(HuggingFaceService.ParseLink($"https://huggingface.co/org/repo/{verb}/main/sub/q.gguf?download=true")

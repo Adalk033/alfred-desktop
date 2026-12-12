@@ -6,6 +6,26 @@ namespace Alfred.UI.Services;
 
 public sealed partial class AlfredApiClient
 {
+    internal static string DescribeAllocation(JsonObject status)
+    {
+        if (status["state"]?.ToString() != "loaded" || status["resource_plan"] is not JsonObject plan ||
+            plan["allocation_verified"]?.GetValue<bool>() != true || plan["effective"] is not JsonObject effective)
+            return "";
+        var lines = new List<string>();
+        if (plan["effective_context_per_slot"] != null)
+            lines.Add($"Contexto por sesión · {plan["effective_context_per_slot"]} tokens · KV {effective["cache_type_k"]}/{effective["cache_type_v"]} · batch {effective["n_batch"]}/{effective["n_ubatch"]}");
+        if (plan["speculative_mode_effective"]?.ToString() == "mtp")
+        {
+            lines.Add($"MTP activo · profundidad {effective["mtp_draft_tokens"]}");
+            if (plan["speculative_metrics"] is JsonObject metrics && metrics["draft_acceptance_rate"] != null)
+                lines.Add($"Última generación · {metrics["draft_tokens_accepted"]} de {metrics["draft_tokens_generated"]} candidatos aceptados ({metrics["draft_acceptance_rate"]!.GetValue<double>():P1})");
+        }
+        else if (plan["speculative_mode_effective"]?.ToString() == "disabled")
+            lines.Add(plan["speculative_fallback_reason"] is JsonNode reason
+                ? $"Generación convencional · {reason}" : "Generación convencional");
+        return string.Join(Environment.NewLine, lines);
+    }
+
     public async Task<ServerAdminSnapshot> GetServerAdminSnapshotAsync(CancellationToken cancellationToken = default)
     {
         var profile = Profile;
@@ -38,6 +58,7 @@ public sealed partial class AlfredApiClient
             QueuedRequests = status["scheduler"]?["queued"]?.GetValue<int>(),
             EngineRevision = status["llama_commit"]?.GetValue<string>(),
             BinarySha256 = status["binary_sha256"]?.GetValue<string>(),
+            AllocationDetail = DescribeAllocation(status),
             Backend = status["backend"]?.GetValue<string>() ?? "unknown",
             Version = status["version"]?.GetValue<string>() ?? "unknown",
             Offline = status["offline"]?.GetValue<bool>() ?? false,
