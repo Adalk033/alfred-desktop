@@ -128,7 +128,7 @@ public sealed partial class ApiKeysPage : Page
             $"{k["application"]}  {k["prefix"]}_••••   ·   {k["description"]}  {k["tags"]}\n" +
             $"Creación {Date(Number(k,"created_at"))}   ·   Último uso {Date(Number(k,"last_used_at"))}   ·   Vence {Date(Number(k,"expires_at"))}\n" +
             string.Join(" · ", k["scopes"]!.AsArray().Select(s=>Permissions.GetValueOrDefault(s!.ToString(),s.ToString()))) +
-            $"\nModelos {Join(k,"allowed_models")}   ·   {k["rpm"]} solicitudes/min   ·   {k["concurrency"]} simultáneas   ·   Tokens/día {(Number(k,"tokens_per_day")==0?"sin límite":k["tokens_per_day"]!.ToString())}",
+            $"\nModelos {(k["allowed_models"]!.AsArray().Count==0?"ninguno":Join(k,"allowed_models"))}   ·   {k["rpm"]} solicitudes/min   ·   {k["concurrency"]} simultáneas   ·   Tokens/día {(Number(k,"tokens_per_day")==0?"sin límite":k["tokens_per_day"]!.ToString())}",
             writable && k["id"]!.ToString()!=manager && State(k)!="Revocada", State(k)=="Suspendida"?"Reactivar":"Suspender")).ToList();
         Catalog.ItemsSource = rows;
         Message.Text = (writable ? "" : "Solo lectura. Se requiere administración completa para realizar cambios. ") +
@@ -138,6 +138,45 @@ public sealed partial class ApiKeysPage : Page
         new() { XamlRoot=XamlRoot, RequestedTheme=ActualTheme, Title=title, Content=new ScrollViewer { Content=content, MaxHeight=440 },
             PrimaryButtonText=action, CloseButtonText=action==""?"Cerrar":"Cancelar", DefaultButton=ContentDialogButton.Close };
     private static TextBlock Note(string text) => new() {Text=text,TextWrapping=TextWrapping.Wrap,IsTextSelectionEnabled=true};
+    private static void AddClientGuide(StackPanel panel, ConnectionProfile profile, JsonObject key)
+    {
+        var models = (key["allowed_models"] as JsonArray ?? new JsonArray()).Select(x => x!.ToString()).ToArray();
+        var model = models.Contains("*") ? profile.Model : models.FirstOrDefault();
+        bool inference = key["scopes"]!.AsArray().Any(s => s?.ToString() == "inference:execute");
+        var examples = new Dictionary<string, string>
+        {
+            ["Aplicación externa"] = "Elige un proveedor compatible con OpenAI y configura la autenticación Bearer.",
+            ["Alfred CLI"] = "Configura ALFRED_BASE_URL y ALFRED_API_KEY en el entorno de la terminal.\nalfred-cli.cmd status",
+            ["Unsloth Studio"] = "Si tu versión admite proveedores externos, introduce la URL base y la clave en el campo de autenticación del proveedor OpenAI compatible.",
+            ["OpenAI SDK · Python"] = """
+                import os
+                from openai import OpenAI
+                api = OpenAI(base_url=os.environ["ALFRED_BASE_URL"], api_key=os.environ["ALFRED_API_KEY"])
+                """,
+            ["OpenAI SDK · JavaScript"] = """
+                import OpenAI from "openai"
+                const api = new OpenAI({baseURL: process.env.ALFRED_BASE_URL, apiKey: process.env.ALFRED_API_KEY})
+                """,
+            ["PowerShell"] = """
+                Invoke-RestMethod "$env:ALFRED_BASE_URL/../api/v1/session" -Headers @{Authorization="Bearer $env:ALFRED_API_KEY"}
+                """,
+            ["curl · POSIX"] = """
+                printf 'Authorization: Bearer %s\n' "$ALFRED_API_KEY" | curl --fail-with-body --header @- "$ALFRED_BASE_URL/../api/v1/session"
+                """
+        };
+        var picker = new ComboBox { Header="Conectar un cliente", ItemsSource=examples.Keys.ToArray() };
+        var sample = Note("");
+        picker.SelectionChanged += (_,_) => {
+            if (picker.SelectedItem is string client) sample.Text = examples[client];
+        };
+        picker.SelectedIndex=0;
+        panel.Children.Add(picker);
+        panel.Children.Add(Note($"ALFRED_BASE_URL = {profile.BaseUrl.TrimEnd('/')}\n" +
+            (inference && models.Length>0 ? $"POST /v1/chat/completions · Modelo sugerido {model}" :
+            "Sin acceso a inferencia con estos permisos o modelos.")));
+        panel.Children.Add(sample);
+        panel.Children.Add(Note("Define ALFRED_API_KEY en un entorno privado. En remoto usa HTTPS y configura la CA privada en el almacén de confianza del cliente. Mantén activa la verificación TLS."));
+    }
     private async Task Save(string route, HttpMethod method, JsonObject body)
     {
         var current = generation;
@@ -188,7 +227,7 @@ public sealed partial class ApiKeysPage : Page
                 panel.Children.Add(copy);
                 panel.Children.Add(test);
                 panel.Children.Add(feedback);
-                panel.Children.Add(Note("Usa ALFRED_API_KEY como Bearer. En remoto usa HTTPS y confía en la CA del servidor."));
+                AddClientGuide(panel,server,result);
                 try { await Dialog("Guarda esta clave una sola vez",panel).ShowAsync(); }
                 finally { field.Text=""; }
             }
@@ -229,16 +268,25 @@ public sealed partial class ApiKeysPage : Page
             dates.Children.Add(end);
             var usage=Note("");
             long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds()+clockOffset;
-            long midnight=now-now%86400;
-            long quota=Number(key,"tokens_per_day");
-            if (quota>0)
+            if (new[]{"tokens_per_minute","tokens_per_day","tokens_per_month"}.Any(field=>Number(key,field)>0))
             {
                 try
                 {
-                    var today=await api.AdminAsync($"api/v1/usage?key_id={id}&from={midnight}&limit=1");
+                    var charges=await api.AdminAsync($"api/v1/keys/{id}/quota");
                     if (generation!=current) return;
-                    var charged=Number(today["summary"]!.AsObject(),"charged_tokens");
-                    panel.Children.Add(Note($"Hoy (UTC) · {charged} de {quota} tokens · {Math.Max(0,quota-charged)} disponibles\nRenovación {Date(midnight+86400)}"));
+                    var at=DateTimeOffset.FromUnixTimeSeconds(Number(charges,"as_of"));
+                    var month=new DateTimeOffset(at.Year,at.Month,1,0,0,0,TimeSpan.Zero);
+                    foreach (var (window,label,renewal) in new[] {
+                        ("minute","Minuto",at.ToUnixTimeSeconds()/60*60+60),
+                        ("day","Día",at.ToUnixTimeSeconds()/86400*86400+86400),
+                        ("month","Mes",month.AddMonths(1).ToUnixTimeSeconds())
+                    })
+                    {
+                        var quota=Number(key,"tokens_per_"+window);
+                        if (quota==0) continue;
+                        var charged=Number(charges,window);
+                        panel.Children.Add(Note($"{label} UTC · {charged} de {quota} tokens · {Math.Max(0,quota-charged)} disponibles\nRenovación {Date(renewal)}"));
+                    }
                 }
                 catch { panel.Children.Add(Note("Cuota actual no disponible.")); }
             }

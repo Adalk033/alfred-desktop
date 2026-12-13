@@ -4,7 +4,7 @@ Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your l
 
 ## What's new in 1.0.8
 
-Open **API Keys** to manage credentials on the selected Server. Search by client, filter by status, review grants and quotas, inspect usage and audit events, or rotate a key. New secrets appear once. **Settings → Connection** still holds your own connection profile.
+Open **API Keys** to manage credentials on the selected Server. Search by client, filter by status, review grants and quotas, inspect usage and audit events, or rotate a key. Turn off model access or select specific models. Track remaining minute, daily and monthly allowances across key rotations. New secrets appear once. **Settings → Connection** still holds your own connection profile.
 
 Use Server 1.0.7 for editing and suspension. A limited key manager can read the catalog. Changes require a full administrator and a different target key. See the [setup guide and client examples](docs/API_KEYS.md).
 
