@@ -1,33 +1,61 @@
-# Alfred Desktop 1.0.6
+# Alfred Desktop 1.0.7
 
-## Novedades de 1.0.6
+Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
-- En **Servidor → Acceso a red privada** puedes consultar el estado de HTTPS y los cambios pendientes de reinicio con `system:read`. Esta función requiere Alfred Server 1.0.5 compilado con soporte TLS nativo.
-- Con conexión directa a loopback y permiso `system:manage`, puedes guardar la IPv4 del servidor, el puerto y los clientes permitidos. Prepara primero un certificado válido para esa IP. Los cambios se aplican al reiniciar Server.
-- El panel muestra la identidad del ejecutable, la asignación efectiva de recursos y los contadores MTP cuando el servidor los proporciona. Puedes actualizar manualmente o cada 5, 10 o 30 segundos.
+## What's new in 1.0.7
 
-## Catálogo y calibración
+The **Server** panel shows details about the active HTTPS certificate when Server provides them. You can also inspect the server executable, engine revision, effective resource allocation, activity, queue, and MTP counters. Refresh manually or every 5, 10, or 30 seconds.
 
-- El catálogo muestra nombres legibles, alias y el tamaño conjunto de los fragmentos GGUF. Elige la unidad según el tamaño del archivo.
-- El panel de servidor muestra la revisión del motor, los recursos, la actividad y la cola. Con los permisos correspondientes permite consultar, iniciar y cancelar calibraciones.
-- Para usar estas funciones con Alfred Server 1.0.5, comprueba que la clave dispone de `system:read` y `models:read`. Ejecutar calibraciones requiere además `calibration:manage`, `models:manage` e `inference:execute`. Actualizar Desktop mantiene independiente la instalación del servidor.
+## Connect to a server
 
-## Compilación
+Open **Settings → Connection** and create a profile with the server URL, your own API key, and a model from the catalog. Updating Desktop leaves the Server installation unchanged.
 
-Cliente WinUI independiente, .NET 11. Fuentes administradas y assets en `ui/Alfred.UI`; sin motor nativo ni fuentes de Server. Compilar con Visual Studio 2026 y el SDK 11.0.100 o compatible según global.json:
+[Connection guide](docs/CONNECTION.md) · [Migration and rollback](docs/MIGRATION.md) · [API contract](docs/contracts/openapi-v1.json)
+
+### Private network access
+
+Under **Server → Private network access**, users with `system:read` can check HTTPS status and see which changes require a restart. This feature requires Alfred Server 1.0.5 or later built with native TLS support.
+
+When connected directly over loopback with `system:manage`, you can save the server's IPv4 address, port, and allowed clients. Prepare a certificate valid for that IP address first. Restart Server to apply the changes.
+
+## Model catalog and calibration
+
+The catalog displays readable model names, aliases, and the combined size of all GGUF shards. It selects the display unit based on file size.
+
+The [Server panel](docs/SERVER_ADMIN.md) shows which model is currently loaded across all clients. You can load or unload models and manage the idle policy without changing the model selected for your chat. The panel uses the existing Server API and respects the active key's permissions.
+
+- To inspect server resources and the model catalog, grant `system:read` and `models:read`.
+- With the appropriate permissions, you can review, start, and cancel calibrations. Running a calibration also requires `calibration:manage`, `models:manage`, and `inference:execute`.
+
+## Build on Windows
+
+Desktop targets .NET 11. The managed source and assets are in `ui/Alfred.UI`. The client has no embedded inference engine or service and builds independently of the Server repository.
+
+Use Visual Studio 2026 and SDK 11.0.100 or a compatible version as specified in `global.json`. Adjust the Visual Studio path to match your installation. The reference `H:` drive is optional.
 
 ```powershell
 ./scripts/build-desktop.ps1 -VisualStudioRoot 'C:/Program Files/Microsoft Visual Studio/18/Community'
 ```
 
-Los paquetes NuGet están fijados en el proyecto. No se requiere un checkout de Server para compilar. El ejecutable resultante es `ui/Alfred.UI/bin/x64/Release/net11.0-windows10.0.19041.0/win-x64/Alfred.Desktop.exe`. La carpeta `H:` de referencia no es obligatoria. No incorpora servicio ni motor embebido.
+The project pins NuGet package versions. The resulting executable is `ui/Alfred.UI/bin/x64/Release/net11.0-windows10.0.19041.0/win-x64/Alfred.Desktop.exe`.
 
-Para generar el setup independiente Windows x64: `./installer.ps1 -NoRestore` (omitir `-NoRestore` si todavía faltan paquetes restaurados). Compila Release autocontenido y genera `out/installers/<ejecución>/Alfred-Desktop-v<versión>-win-x64-setup.exe` (actualmente 1.0.6). Requiere Inno Setup 6/7 o `-InnoCompiler <ISCC.exe>`; `-SkipBuild` empaqueta un Release existente. Incluye .NET, Windows App SDK, PDFium y Visual C++ app-local. Instala por usuario, con entrada propia de Windows y desinstalador. [Instalación y conexión](docs/INSTALLATION.md), [correcciones](docs/RELEASE_NOTES.md).
+The build script downloads the pinned PDFium release, verifies its SHA-256 hash, and preserves its licenses. A populated `out/pdfium` cache allows offline builds. Use `-WithoutPdf` to build without PDF extraction, which requires the native DLL.
 
-La sección [Servidor](docs/SERVER_ADMIN.md) permite observar el modelo global cargado por cualquier cliente, cargar/liberar modelos y administrar la política de inactividad, sin cambiar la selección del chat. Usa exclusivamente la API existente y los permisos de la clave activa.
+### Run client tests
 
-En Configuración → Conexión crea un perfil con URL, clave propia y modelo del catálogo. [Guía de conexión](docs/CONNECTION.md), [migración y rollback](docs/MIGRATION.md), [contrato](docs/contracts/openapi-v1.json). El historial, memoria, personalidad, documentos y preferencias pertenecen al cliente; Server recibe mensajes explícitos. Cerrar Desktop no detiene el servidor compartido.
+```powershell
+dotnet run --project tests/ClientContract/ClientContract.csproj -c Release -- unit
+python tests/test_migration.py
+```
 
-El build manual descarga PDFium fijado y verifica SHA-256; conserva sus licencias. Con el cache `out/pdfium` funciona sin red. `-WithoutPdf` permite compilar sin extracción PDF; esa función requiere la DLL nativa. Las pruebas del cliente se ejecutan con `dotnet run --project tests/ClientContract/ClientContract.csproj -c Release -- unit` y `python tests/test_migration.py`.
+## Windows x64 installer
 
-Licencia Apache 2.0 original en LICENSE.txt. Windows App SDK y Windows SDK BuildTools conservan sus licencias de paquetes. Los assets existentes y su historial se conservan. Extraído del commit original `df8137a3ac9d85e9c1ed4e543896b829eef14c82` con historia filtrada de UI.
+Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.7-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
+
+Install Inno Setup 6 or 7, or specify `-InnoCompiler <ISCC.exe>`. Use `-SkipBuild` to package an existing Release build. The installer bundles .NET, the Windows App SDK, PDFium, and app-local Visual C++ runtime libraries. It installs per user and adds a separate Windows Apps entry and uninstaller.
+
+[Installation and connection](docs/INSTALLATION.md) · [Release notes](docs/RELEASE_NOTES.md)
+
+## License and history
+
+The original Apache 2.0 license is preserved in LICENSE.txt. Windows App SDK and Windows SDK BuildTools retain their package licenses. Existing assets and their history are preserved. The UI history was filtered from the original repository at commit `df8137a3ac9d85e9c1ed4e543896b829eef14c82`.
