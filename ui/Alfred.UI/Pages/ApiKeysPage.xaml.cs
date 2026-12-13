@@ -86,6 +86,17 @@ public sealed partial class ApiKeysPage : Page
             Summary.Text = $"{keys.Count} en total   ·   " + string.Join("   ·   ",
                 states.Skip(1).Select(s => $"{s}  {keys.Values.Count(k => State(k)==s)}"));
             Render();
+            if (scopes.Contains("usage:read"))
+            {
+                var since=DateTimeOffset.UtcNow.ToUnixTimeSeconds()+clockOffset-86400;
+                try
+                {
+                    var totals=(await api.AdminAsync($"api/v1/usage?view=all&from={since}&limit=1"))["summary"]!;
+                    if (generation==current)
+                        Summary.Text+=$"\nÚltimas 24 h  ·  {totals["requests"]} solicitudes  ·  {totals["charged_tokens"]} tokens contabilizados";
+                }
+                catch { if (generation==current) Summary.Text+="\nConsumo no disponible."; }
+            }
         }
         catch { if (generation == current) { Clear(); Message.Text = "No se pudo leer el catálogo. Comprueba la conexión y la clave del perfil."; } }
     }
@@ -210,21 +221,67 @@ public sealed partial class ApiKeysPage : Page
         {
             var audit=await api.AdminAsync($"api/v1/keys/{id}/audit");
             if (generation!=current) return;
-            var period=new ComboBox {Header="Consumo",ItemsSource=new[]{"24 horas","7 días","30 días"}};
+            var period=new ComboBox {Header="Consumo",ItemsSource=new[]{"24 horas","7 días","30 días","Personalizado"}};
+            var start=new CalendarDatePicker {Header="Desde (hora local)"};
+            var end=new CalendarDatePicker {Header="Hasta (inclusive)"};
+            var dates=new StackPanel {Spacing=8,Visibility=Visibility.Collapsed};
+            dates.Children.Add(start);
+            dates.Children.Add(end);
             var usage=Note("");
-            period.SelectionChanged+=async (_,_)=>{
+            long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds()+clockOffset;
+            long midnight=now-now%86400;
+            long quota=Number(key,"tokens_per_day");
+            if (quota>0)
+            {
+                try
+                {
+                    var today=await api.AdminAsync($"api/v1/usage?key_id={id}&from={midnight}&limit=1");
+                    if (generation!=current) return;
+                    var charged=Number(today["summary"]!.AsObject(),"charged_tokens");
+                    panel.Children.Add(Note($"Hoy (UTC) · {charged} de {quota} tokens · {Math.Max(0,quota-charged)} disponibles\nRenovación {Date(midnight+86400)}"));
+                }
+                catch { panel.Children.Add(Note("Cuota actual no disponible.")); }
+            }
+            if (generation!=current) return;
+            int sequence=0;
+            async Task LoadPeriod()
+            {
                 if (current!=generation || period.SelectedIndex<0) return;
+                int request=++sequence;
                 int choice=period.SelectedIndex;
-                long from=DateTimeOffset.UtcNow.AddDays(-new[]{1,7,30}[choice]).ToUnixTimeSeconds();
-                try {
-                    var report=await api.AdminAsync($"api/v1/usage?key_id={id}&from={from}&limit=30");
-                    if (generation!=current || choice!=period.SelectedIndex) return;
+                dates.Visibility=choice==3?Visibility.Visible:Visibility.Collapsed;
+                long from, to=now;
+                if (choice==3)
+                {
+                    if (start.Date is not { } first || end.Date is not { } last || last.Date<first.Date)
+                    {
+                        usage.Text="Selecciona un intervalo válido.";
+                        return;
+                    }
+                    from=new DateTimeOffset(first.Date).ToUnixTimeSeconds();
+                    to=new DateTimeOffset(last.Date.AddDays(1)).ToUnixTimeSeconds()-1;
+                }
+                else from=now-new[]{1,7,30}[choice]*86400;
+                usage.Text="Consultando consumo…";
+                try
+                {
+                    var report=await api.AdminAsync($"api/v1/usage?key_id={id}&from={from}&to={to}&limit=30");
+                    if (generation!=current || request!=sequence) return;
                     var summary=report["summary"]!;
                     usage.Text=$"{summary["requests"]} solicitudes · {summary["charged_tokens"]} tokens contabilizados\n"+
-                        string.Join("\n",report["data"]!.AsArray().Select(r=>$"{Date(Number(r!.AsObject(),"created_at"))} · {r["model"]} · {r["state"]} · {r["charged_tokens"]}"));
-                } catch { usage.Text="Consumo no disponible. Comprueba el permiso usage:read."; }
-            };
+                        string.Join("\n",report["data"]!.AsArray().Select(r=>{
+                            var metrics=r!["metrics"];
+                            return $"{Date(Number(r.AsObject(),"created_at"))} · {r["model"]} · {r["state"]} · {r["charged_tokens"]} tokens\n"+
+                                $"Entrada {metrics?["prompt_tokens"]?.ToString()??"—"} · Salida {metrics?["completion_tokens"]?.ToString()??"—"} · Reutilizados {metrics?["cached_prompt_tokens"]?.ToString()??"—"}";
+                        }));
+                }
+                catch { if (request==sequence) usage.Text="Consumo no disponible. Comprueba el permiso usage:read."; }
+            }
+            period.SelectionChanged+=async (_,_)=>await LoadPeriod();
+            start.DateChanged+=async (_,_)=>await LoadPeriod();
+            end.DateChanged+=async (_,_)=>await LoadPeriod();
             panel.Children.Add(period);
+            panel.Children.Add(dates);
             panel.Children.Add(usage);
             period.SelectedIndex=0;
             panel.Children.Add(Note("Auditoría · últimas 100 operaciones"));
