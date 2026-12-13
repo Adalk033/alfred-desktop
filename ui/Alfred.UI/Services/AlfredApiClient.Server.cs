@@ -14,6 +14,24 @@ public sealed partial class AlfredApiClient
         var lines = new List<string>();
         if (plan["effective_context_per_slot"] != null)
             lines.Add($"Contexto por sesión · {plan["effective_context_per_slot"]} tokens · KV {effective["cache_type_k"]}/{effective["cache_type_v"]} · batch {effective["n_batch"]}/{effective["n_ubatch"]}");
+        if (plan["context_selection_reason"] is JsonNode decision)
+        {
+            string Tokens(string key) => plan[key]?.ToString() ?? "sin datos";
+            string explanation = decision.ToString() switch
+            {
+                "explicit_request" => "Se respetó la solicitud explícita",
+                "measured_profile_fit" => "El perfil priorizó una asignación calibrada que aún cabe en memoria",
+                "larger_current_fit" => "La memoria actual permite estimar una ventana mayor que la calibrada",
+                "native_fit" => "La ventana nativa cabe según la estimación",
+                "memory_and_placement" => "El ajuste depende de la memoria libre, la reserva y la distribución de capas",
+                _ => "Motivo sin identificar"
+            };
+            lines.Add($"{plan["profile"]} · {explanation}");
+            lines.Add($"Nativo {Tokens("native_context_length")} · máximo del runtime {Tokens("runtime_max_context_length")} · mayor candidato estimado {Tokens("largest_estimated_candidate_length")} · máximo validado {Tokens("validated_max_context_length")}");
+            lines.Add($"Solicitado {(plan["requested_context_length"]?.ToString() == "0" ? "automático" : Tokens("requested_context_length"))} · recomendado {Tokens("recommended_context_length")} · disponibles para entrada y generación {Tokens("available_context_tokens")}");
+            if (plan["calibration_candidate"] is JsonObject calibration)
+                lines.Add($"Asignación calibrada · {calibration["allocated_context_length"]} tokens");
+        }
         if (plan["speculative_mode_effective"]?.ToString() == "mtp")
         {
             lines.Add($"MTP activo · profundidad {effective["mtp_draft_tokens"]}");
