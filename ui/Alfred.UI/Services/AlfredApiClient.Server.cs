@@ -6,6 +6,22 @@ namespace Alfred.UI.Services;
 
 public sealed partial class AlfredApiClient
 {
+    internal static string DescribeCertificate(JsonNode? network)
+    {
+        if (network?["active"]?["enabled"]?.GetValue<bool>() != true) return "";
+        if (network["certificate"] is not JsonObject cert) return "Certificado sin datos";
+        string Date(string field) => cert[field] is JsonValue node && node.TryGetValue<long>(out var seconds)
+            && seconds is >= 0 and <= 253402300799
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds).ToString("yyyy-MM-dd HH:mm 'UTC'") : "sin datos";
+        string state = cert["state"]?.ToString() switch
+        {
+            "valid" => "vigente", "expired" => "vencido", "not_yet_valid" => "aún no vigente", _ => "sin datos"
+        };
+        string renewal = cert["renewal_due"]?.GetValue<bool>() == true ? " · renovar pronto" : "";
+        return $"Certificado {state}{renewal} · SAN verificado {cert["verified_ip_san"] ?? "sin datos"}" +
+            $"\nDesde {Date("not_before_unix")} hasta {Date("not_after_unix")}\nSHA-256 {cert["sha256"] ?? "sin datos"}";
+    }
+
     internal static string DescribeAllocation(JsonObject status)
     {
         if (status["state"]?.ToString() != "loaded" || status["resource_plan"] is not JsonObject plan ||
@@ -29,6 +45,9 @@ public sealed partial class AlfredApiClient
             lines.Add($"{plan["profile"]} · {explanation}");
             lines.Add($"Nativo {Tokens("native_context_length")} · máximo del runtime {Tokens("runtime_max_context_length")} · mayor candidato estimado {Tokens("largest_estimated_candidate_length")} · máximo validado {Tokens("validated_max_context_length")}");
             lines.Add($"Solicitado {(plan["requested_context_length"]?.ToString() == "0" ? "automático" : Tokens("requested_context_length"))} · recomendado {Tokens("recommended_context_length")} · disponibles para entrada y generación {Tokens("available_context_tokens")}");
+            lines.Add($"Usados {Tokens("used_context_tokens")} · hilos {effective["n_threads"] ?? "sin datos"} · Flash Attention activa {Tokens("flash_attention_active")}");
+            if (plan["prefix_checkpoint_bytes"] is JsonNode bytes)
+                lines.Add($"Checkpoint · {bytes} bytes · {Tokens("prefix_checkpoint_tokens")} tokens");
             if (plan["calibration_candidate"] is JsonObject calibration)
                 lines.Add($"Asignación calibrada · {calibration["allocated_context_length"]} tokens");
         }

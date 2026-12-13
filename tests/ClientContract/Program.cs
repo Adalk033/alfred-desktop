@@ -12,6 +12,10 @@ static byte[] Envelope(string value, byte[] key)
     using var aes = new AesGcm(key, 16); aes.Encrypt(nonce, plaintext, ciphertext, tag); return [.. nonce, .. ciphertext, .. tag];
 }
 var results = new List<object>();
+var https = JsonNode.Parse("""{"active":{"enabled":true},"certificate":{"state":"valid","not_after_unix":1893456000,"renewal_due":true,"verified_ip_san":"127.0.0.1","sha256":"abc"}}""");
+var certText = AlfredApiClient.DescribeCertificate(https);
+Check(certText.Contains("2030-01-01") && certText.Contains("127.0.0.1") && certText.Contains("renovar pronto")
+    && certText.Contains("abc") && AlfredApiClient.DescribeCertificate(null) == "", "TLS leaf diagnostics");
 var allocation = JsonNode.Parse("""
     {"state":"loaded","resource_plan":{"allocation_verified":true,"effective":{"mtp_draft_tokens":3},
     "speculative_mode_effective":"mtp","speculative_metrics":{"draft_tokens_accepted":8,"draft_tokens_generated":10,"draft_acceptance_rate":0.8}}}

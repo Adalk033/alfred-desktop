@@ -84,6 +84,8 @@ public sealed partial class ServerPage : Page
                     ? $"TLS 1.3 · {active["host"]}:{active["port"]} · {active["allowed_clients"]?.AsArray().Count} clientes autorizados"
                     : "HTTPS nativo desactivado") + $" · {snapshot.OpenSsl}" +
                 (network["restart_required"]?.GetValue<bool>() == true ? "\nCambio pendiente de reinicio" : "");
+            var certificate = AlfredApiClient.DescribeCertificate(network);
+            if (certificate.Length > 0) NetworkState.Text += Environment.NewLine + certificate;
             NetworkEditor.Visibility = network != null && snapshot.CanManageSystem && _api.Profile.ServerRoot.IsLoopback
                 ? Visibility.Visible : Visibility.Collapsed;
             if (!_networkInitialized && network != null)
