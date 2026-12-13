@@ -135,7 +135,7 @@ public sealed partial class ApiKeysPage : Page
             (rows.Count==0 ? "Sin claves para esta selección." : $"{rows.Count} resultados · Por vencer indica los próximos 7 días.");
     }
     private ContentDialog Dialog(string title, UIElement content, string action="") =>
-        new() { XamlRoot=XamlRoot, Title=title, Content=new ScrollViewer { Content=content, MaxHeight=440 },
+        new() { XamlRoot=XamlRoot, RequestedTheme=ActualTheme, Title=title, Content=new ScrollViewer { Content=content, MaxHeight=440 },
             PrimaryButtonText=action, CloseButtonText=action==""?"Cerrar":"Cancelar", DefaultButton=ContentDialogButton.Close };
     private static TextBlock Note(string text) => new() {Text=text,TextWrapping=TextWrapping.Wrap,IsTextSelectionEnabled=true};
     private async Task Save(string route, HttpMethod method, JsonObject body)
@@ -222,8 +222,8 @@ public sealed partial class ApiKeysPage : Page
             var audit=await api.AdminAsync($"api/v1/keys/{id}/audit");
             if (generation!=current) return;
             var period=new ComboBox {Header="Consumo",ItemsSource=new[]{"24 horas","7 días","30 días","Personalizado"}};
-            var start=new CalendarDatePicker {Header="Desde (hora local)"};
-            var end=new CalendarDatePicker {Header="Hasta (inclusive)"};
+            var start=new CalendarDatePicker {PlaceholderText="Selecciona una fecha",Header="Desde (hora local)"};
+            var end=new CalendarDatePicker {PlaceholderText="Selecciona una fecha",Header="Hasta (inclusive)"};
             var dates=new StackPanel {Spacing=8,Visibility=Visibility.Collapsed};
             dates.Children.Add(start);
             dates.Children.Add(end);

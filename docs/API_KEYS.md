@@ -54,4 +54,4 @@ El catálogo permite buscar, filtrar y ordenar. Con acceso de lectura de consumo
 
 Un 401 indica credencial rechazada. Un 403 indica permisos insuficientes o una ACL incompatible. El catálogo puede ocultar modelos mediante 404. Un 409 requiere revisar el estado o la revisión. Un 429 corresponde a límites de uso. Un fallo antes de HTTP requiere comprobar conectividad, dirección y confianza TLS. Si pierdes la última vía de administración, usa la recuperación local de Server 1.0.7 con el servicio detenido.
 
-Los ejemplos de SDK son guías de configuración. La prueba visual local se hizo en tema oscuro con datos sintéticos. Quedan pendientes la matriz visual remota y la comprobación de cada integración externa.
+Los ejemplos de SDK son guías de configuración. La prueba visual local se hizo en temas claro y oscuro con datos sintéticos. Quedan pendientes la matriz visual remota y la comprobación de cada integración externa.
