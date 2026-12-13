@@ -50,7 +50,17 @@ public sealed partial class AlfredApiClient : IDisposable
         return value;
     }
     public async Task<bool> RefreshSessionAsync()
-    { try { _session = await AdminAsync("api/v1/session"); return true; } catch { _session = null; return false; } }
+    {
+        var profile = Profile;
+        try
+        {
+            var session = await AdminAsync("api/v1/session");
+            if (profile != Profile) return false;
+            _session = session;
+            return true;
+        }
+        catch { if (profile == Profile) _session = null; return false; }
+    }
     public async Task<bool> IsHealthyAsync() => (await GetHealthAsync())?.Status == "healthy";
     public async Task<HealthResponse?> GetHealthAsync()
     {

@@ -569,6 +569,7 @@ public sealed partial class MainWindow : Window
                 "conversations" => typeof(ConversationsPage),
                 "models" => typeof(ModelsPage),
                 "server" => typeof(ServerPage),
+                "keys" => typeof(ApiKeysPage),
                 "settings" => typeof(SettingsPage),
                 _ => typeof(ChatPage)
             };
@@ -589,6 +590,7 @@ public sealed partial class MainWindow : Window
             Type t when t == typeof(ConversationsPage) => "conversations",
             Type t when t == typeof(ModelsPage) => "models",
             Type t when t == typeof(ServerPage) => "server",
+            Type t when t == typeof(ApiKeysPage) => "keys",
             Type t when t == typeof(SettingsPage) => "settings",
             _ => null
         };

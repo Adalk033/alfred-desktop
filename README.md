@@ -1,8 +1,14 @@
-# Alfred Desktop 1.0.7
+# Alfred Desktop 1.0.8
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
-## What's new in 1.0.7
+## What's new in 1.0.8
+
+Open **API Keys** to manage credentials on the selected Server. Search by client, filter by status, review grants and quotas, inspect usage and audit events, or rotate a key. New secrets appear once. **Settings → Connection** still holds your own connection profile.
+
+Use Server 1.0.7 for editing and suspension. A limited key manager can read the catalog. Changes require a full administrator and a different target key. See the [setup guide and client examples](docs/API_KEYS.md).
+
+## Previous changes in 1.0.7
 
 The **Server** panel shows details about the active HTTPS certificate when Server provides them. You can also inspect the server executable, engine revision, effective resource allocation, activity, queue, and MTP counters. Refresh manually or every 5, 10, or 30 seconds.
 
@@ -50,7 +56,7 @@ python tests/test_migration.py
 
 ## Windows x64 installer
 
-Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.7-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
+Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.8-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
 
 Install Inno Setup 6 or 7, or specify `-InnoCompiler <ISCC.exe>`. Use `-SkipBuild` to package an existing Release build. The installer bundles .NET, the Windows App SDK, PDFium, and app-local Visual C++ runtime libraries. It installs per user and adds a separate Windows Apps entry and uninstaller.
 

@@ -38,7 +38,6 @@ public sealed partial class SettingsPage : Page
         await LoadEncryptionStatus();
         await LoadAllSettings();
         LoadConnection();
-        await RefreshApiKeys();
     }
 
     // ========================================================================
