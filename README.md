@@ -1,8 +1,14 @@
-# Alfred Desktop 1.0.8
+# Alfred Desktop 1.0.9
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
-## What's new in 1.0.8
+## What's new in 1.0.9
+
+With Server 1.0.8, open **Models → Advanced settings** for the selected model. The resource summary separates configured, recommended and allocated context. Select **Auto** and **Aplicar recursos en Server** to clear fixed context and layer overrides on the next load. Performance prioritizes GPU placement. Long Context prioritizes the window. Manual lets you set both numbers. Keeping the current profile preserves those settings while you change other resources.
+
+The generation budget remains separate. A model that has yet to load can advertise a conservative discovery window. Its actual allocation depends on available memory.
+
+## Previous changes in 1.0.8
 
 Open **API Keys** to manage credentials on the selected Server. Search by client, filter by status, review grants and quotas, inspect usage and audit events, or rotate a key. Turn off model access or select specific models. Track remaining minute, daily and monthly allowances across key rotations. New secrets appear once. **Settings → Connection** still holds your own connection profile.
 
@@ -56,7 +62,7 @@ python tests/test_migration.py
 
 ## Windows x64 installer
 
-Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.8-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
+Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.9-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
 
 Install Inno Setup 6 or 7, or specify `-InnoCompiler <ISCC.exe>`. Use `-SkipBuild` to package an existing Release build. The installer bundles .NET, the Windows App SDK, PDFium, and app-local Visual C++ runtime libraries. It installs per user and adds a separate Windows Apps entry and uninstaller.
 

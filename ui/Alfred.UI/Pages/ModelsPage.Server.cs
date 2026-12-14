@@ -6,6 +6,14 @@ namespace Alfred.UI.Pages;
 
 public sealed partial class ModelsPage
 {
+    private void ResourceProfileChanged(object sender, SelectionChangedEventArgs e) => RefreshProfileFields();
+    private void RefreshProfileFields()
+    {
+        if (NCtxBox == null || NGpuLayersBox == null) return;
+        var manual = _api?.HasScope("models:manage")==true && GetStringTag(ResourceProfile,"keep")=="manual";
+        NCtxBox.IsEnabled = NGpuLayersBox.IsEnabled = manual;
+        NCtxBox.Visibility = NGpuLayersBox.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
+    }
     private void ApplyServerPermissions()
     {
         bool manage=_api?.HasScope("models:manage")==true,download=_api?.HasScope("models:download")==true;
@@ -17,6 +25,8 @@ public sealed partial class ModelsPage
         ServerImportButton.Visibility=manage ? Visibility.Visible : Visibility.Collapsed;ServerImportPath.Visibility=ServerImportButton.Visibility;
         ApplyServerResourcesButton.Visibility=manage ? Visibility.Visible : Visibility.Collapsed;
         foreach(var box in new[]{NCtxBox,NGpuLayersBox,NBatchBox,NUbatchBox,NThreadsBox,NThreadsBatchBox})box.IsEnabled=manage;
+        ResourceProfile.IsEnabled=manage;
+        RefreshProfileFields();
         FlashAttnCombo.IsEnabled=manage;CacheKCombo.IsEnabled=manage;CacheVCombo.IsEnabled=manage;
         UseMmapToggle.IsEnabled=manage;UseMlockToggle.IsEnabled=manage;OffloadKqvToggle.IsEnabled=manage;
         IdleTimeoutBox.IsEnabled=_api?.HasScope("system:manage")==true;
@@ -28,10 +38,15 @@ public sealed partial class ModelsPage
         if(_api==null)return;ApplyServerResourcesButton.IsEnabled=false;
         try
         {
-            await _api.SetServerResourcesAsync(new ModelConfig {NCtx=(int)NCtxBox.Value,NGpuLayers=(int)NGpuLayersBox.Value,NBatch=(int)NBatchBox.Value,
+            await _api.SetServerResourcesAsync(new ModelConfig {LoadProfile=GetStringTag(ResourceProfile,"keep"),NCtx=(int)NCtxBox.Value,NGpuLayers=(int)NGpuLayersBox.Value,NBatch=(int)NBatchBox.Value,
                 NUbatch=(int)NUbatchBox.Value,NThreads=(int)NThreadsBox.Value,NThreadsBatch=(int)NThreadsBatchBox.Value,
                 FlashAttn=GetIntTag(FlashAttnCombo,-1),OffloadKqv=OffloadKqvToggle.IsOn,UseMmap=UseMmapToggle.IsOn,UseMlock=UseMlockToggle.IsOn,
                 CacheTypeK=GetStringTag(CacheKCombo,"f16"),CacheTypeV=GetStringTag(CacheVCombo,"f16")});
+            if (await _api.GetModelConfigAsync() is ModelConfig updated)
+            {
+                ResourceSummary.Text = updated.ContextSummary;
+                ResourceProfile.SelectedIndex = 0;
+            }
             ConfigInfoBar.Severity=InfoBarSeverity.Success;ConfigInfoBar.Message="Recursos guardados en Server. Se aplican en la próxima carga del modelo.";
         }
         catch(Exception error){ConfigInfoBar.Severity=InfoBarSeverity.Error;ConfigInfoBar.Message=error.Message;}

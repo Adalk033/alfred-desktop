@@ -340,6 +340,16 @@
                     </Expander>
                     <Expander x:Name="AdvancedSettingsExpander" Header="Ajustes avanzados">
                       <StackPanel Spacing="12">
+                    <TextBlock x:Name="ResourceSummary" TextWrapping="Wrap" />
+                    <ComboBox x:Name="ResourceProfile" Header="Perfil de carga del modelo"
+                              HorizontalAlignment="Stretch" SelectionChanged="ResourceProfileChanged">
+                        <ComboBoxItem Tag="keep" Content="Conservar perfil y límites actuales" />
+                        <ComboBoxItem Tag="auto" Content="Auto · restablecer contexto y capas" />
+                        <ComboBoxItem Tag="performance" Content="Performance · priorizar GPU" />
+                        <ComboBoxItem Tag="long_context" Content="Long Context · priorizar ventana" />
+                        <ComboBoxItem Tag="manual" Content="Manual · fijar contexto y capas" />
+                    </ComboBox>
+                    <TextBlock Text="Los perfiles automáticos recalculan contexto y capas al cargar. Pulsa Aplicar recursos en Server para guardar." TextWrapping="Wrap" />
                     <!-- Parametros de carga -->
                     <TextBlock Text="Parámetros de carga (requieren recarga)" FontWeight="SemiBold"
                                FontSize="13" Margin="0,4,0,0"

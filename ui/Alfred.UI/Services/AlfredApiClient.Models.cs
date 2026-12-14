@@ -166,6 +166,10 @@ public sealed partial class AlfredApiClient
                 foreach (var item in resources) combined[item.Key] = item.Value?.DeepClone();
                 config = combined.Deserialize<ModelConfig>(JsonOptions) ?? config;
             }
+            var context = publicModel["alfred"]?["context"];
+            config.ContextLimit = context?["administrative_limit"]?.GetValue<int>() ?? 131072;
+            config.ContextSummary = $"Perfil guardado · {config.LoadProfile}   Configurado · {(config.NCtx == 0 ? "Auto" : config.NCtx.ToString("N0"))}" +
+                $"   Recomendado · {context?["recommended"]?.ToString() ?? "pendiente"}   Asignado · {context?["effective"]?.ToString() ?? "sin cargar"}";
         }
         catch { }
         if (Preferences is ModelConfig preferences)
@@ -193,10 +197,8 @@ public sealed partial class AlfredApiClient
     public async Task SetServerResourcesAsync(ModelConfig config)
     {
         var model = await Installed(Profile.Model);
-        await AdminAsync("api/v1/models/" + model["admin_id"]!.GetValue<string>() + "/settings", HttpMethod.Patch, new JsonObject
+        var settings = new JsonObject
         {
-            ["n_ctx"] = config.NCtx,
-            ["n_gpu_layers"] = config.NGpuLayers,
             ["n_batch"] = config.NBatch,
             ["n_ubatch"] = config.NUbatch,
             ["n_threads"] = config.NThreads,
@@ -207,7 +209,15 @@ public sealed partial class AlfredApiClient
             ["cache_type_v"] = config.CacheTypeV,
             ["use_mmap"] = config.UseMmap,
             ["use_mlock"] = config.UseMlock
-        });
+        };
+        if (config.LoadProfile != "keep") settings["load_profile"] = config.LoadProfile;
+        if (config.LoadProfile == "manual")
+        {
+            settings["n_ctx"] = config.NCtx;
+            settings["n_gpu_layers"] = config.NGpuLayers;
+        }
+        var saved = await AdminAsync("api/v1/models/" + model["admin_id"]!.GetValue<string>() + "/settings", HttpMethod.Patch, settings);
+        if (saved["resources"] is JsonObject resources) model["resources"] = resources.DeepClone();
     }
     public async Task<ModelEstimateResponse?> EstimateModelAsync(long? modelSizeBytes = null, int? nCtx = null)
     { try { return (await AdminAsync("api/v1/models/estimate", HttpMethod.Post, new JsonObject { ["model_size_bytes"] = modelSizeBytes, ["n_ctx"] = nCtx })).Deserialize<ModelEstimateResponse>(JsonOptions); } catch { return null; } }

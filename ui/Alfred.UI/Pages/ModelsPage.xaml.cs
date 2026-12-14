@@ -685,8 +685,15 @@ public sealed partial class ModelsPage : Page
         _suppressConfigChange = true;
         try
         {
-            NCtxBox.Value = config.NCtx;
-            NGpuLayersBox.Value = config.NGpuLayers;
+            if (includeThinking)
+            {
+                ResourceSummary.Text = config.ContextSummary;
+                NCtxBox.Maximum = config.ContextLimit;
+                ResourceProfile.SelectedIndex = 0;
+                RefreshProfileFields();
+            }
+            NCtxBox.Value = config.NCtx > 0 ? config.NCtx : Math.Min(4096,config.ContextLimit);
+            NGpuLayersBox.Value = Math.Max(0,config.NGpuLayers);
             NBatchBox.Value = config.NBatch;
             NThreadsBox.Value = config.NThreads;
             TemperatureBox.Value = Math.Round(config.Temperature, 4);

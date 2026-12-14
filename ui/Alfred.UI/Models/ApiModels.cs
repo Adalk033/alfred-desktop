@@ -441,6 +441,13 @@ public sealed class EncryptionStatus
 
 public sealed class ModelConfig
 {
+    [JsonPropertyName("load_profile")]
+    public string LoadProfile { get; set; } = "manual";
+    [JsonIgnore]
+    public string ContextSummary { get; set; } = "";
+    [JsonIgnore]
+    public int ContextLimit { get; set; } = 131072;
+
     [JsonPropertyName("n_ctx")]
     public int NCtx { get; set; } = 4096;
 
