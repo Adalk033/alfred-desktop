@@ -1,5 +1,25 @@
 # Correcciones de Desktop
 
+## 1.0.10 — calibración aislada y alcance de diagnóstico · 15 diciembre 2026
+
+Se corrige la detección limitada a API 1, que ocultaba API 2/3. Lectura compatible;
+medir exige API 3, roles y scheduler libre, revalida la capacidad y envía candidato
+privado. Reconoce calibrating sin mostrar plan experimental; mantiene cancelación
+separada. El job short_chat96 no activa flags ni cambia selección/presupuestos.
+El contador distingue warmup, cinco medidas y held-out. Se muestra ocupación y
+respaldo, ambos hilos, FA desconocida y coste real de checkpoints; una asignación
+no se etiqueta como calidad de toda la ventana.
+
+WinUI Release sin errores ni advertencias,7/7 contrato local y3/3 contra Server CPU
+1.0.15 temporal: permisos de lector, mantenimiento/cancelación, preferencias y
+revisión intactas. No se usó el perfil habitual ni se ejecutaron herramientas.
+No hay automatización visual nueva. Controles completos de recursos automáticos,
+tareas y presupuestos siguen pendientes. [Contrato y reproducción](SERVER_ADMIN.md).
+
+Instalador 1.0.10 no instalado;599 archivos verificados por tamaño/SHA, componentes
+x64, licencias y runtime autocontenido, sin Server/GGUF/perfil. Revisión embebida
+14e8930. [Identidades, hashes y evidencia](installer-evidence/desktop-1.0.10-delivery.json).
+
 ## 1.0.4 — sección Servidor
 
 Nueva vista de administración global: detecta el modelo residente cargado desde CLI u otro cliente, permite cargar/liberar por ID administrativo, muestra recursos del sistema y administra la descarga automática por inactividad. Conserva el modelo seleccionado en el chat. Son controles separados de las preferencias de generación del cliente; al abrir o refrescar no escribe políticas.

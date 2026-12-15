@@ -1,0 +1,93 @@
+{
+  "version": "1.0.10",
+  "exe_sha256": "426d478385b9dd363c176eb737a1451bcce529e89dfec52494c7199d300132d1",
+  "assembly_file_version": "1.0.10.0",
+  "dll_sha256": "89649057a8cedaccd9691dd670e3f28355acd7d7c541f14b3834e0e182e9a277",
+  "informational_version": "1.0.10+14e89303182150cf7595a440324dacb4bf9e48fb5174f42580a259a202a11bd0",
+  "compiled_source_revision": "14e89303182150cf7595a440324dacb4bf9e48fb5174f42580a259a202a11bd0",
+  "prebuild_observed_source": "41bd9bfb70a050043a33e727365cb243449592c984cddcf5545f1a064cc17bc9",
+  "packaging_head": "14e89303182150cf7595a440324dacb4bf9e48fb5174f42580a259a202a11bd0",
+  "installer": "out/installers/20261215-150312-9c50aa/Alfred-Desktop-v1.0.10-win-x64-setup.exe",
+  "installer_sha256": "2be633514743c238d97112426dc7d294df839e59adc7251973640d0b6c28bb61",
+  "manifest_files_verified": 599,
+  "packaged_dll_matches_tested_source": true,
+  "packaged_binary_matches_build": true,
+  "x64_native_components_verified": true,
+  "self_contained": true,
+  "embedded_server": false,
+  "weights_included": false,
+  "installed": false,
+  "visual_ui_validation": false,
+  "unit_cases": 7,
+  "native_calibration_cases": 3,
+  "ui_build_warnings": 0,
+  "ui_build_errors": 0,
+  "unit": {
+    "cases": [
+      {
+        "test": "user-dpapi-and-profile-secret-isolation",
+        "status": "PASS"
+      },
+      {
+        "test": "legacy-aes-gcm-history-memory-and-idempotent-import",
+        "status": "PASS"
+      },
+      {
+        "test": "local-history-revision-search-edit-delete-and-protection",
+        "status": "PASS"
+      },
+      {
+        "test": "local-pdfium-document-extraction-without-server",
+        "status": "PASS"
+      },
+      {
+        "test": "model-names-persist-and-stay-scoped-to-server-and-id",
+        "status": "PASS"
+      },
+      {
+        "test": "invalid-model-name-preserves-alias-and-empty-restores-default",
+        "status": "PASS"
+      },
+      {
+        "test": "corrupt-legacy-encryption-preserves-store-atomically",
+        "status": "PASS"
+      }
+    ]
+  },
+  "native_calibration": {
+    "server_binary_sha256": "e39fa1303bf9ccd4024f0018f74e89abd00715145d261d7712c7432d851ec181",
+    "client_contract_sha256": "2e976459a54f9998d5de5fca5bb1ced155f5211e8f62399178004766c3920b7c",
+    "desktop_source_revision": "14e89303182150cf7595a440324dacb4bf9e48fb5174f42580a259a202a11bd0",
+    "profile": "temporary",
+    "backend": "cpu",
+    "status": "PASS",
+    "server_identity": {
+      "version": "1.0.15",
+      "source_revision": "25a3ccc388534a6ad2a539006fb1a7b24ed2dbabd32ea082294ae1b89d3f6842",
+      "binary_sha256": "e39fa1303bf9ccd4024f0018f74e89abd00715145d261d7712c7432d851ec181",
+      "calibration_api": 3
+    },
+    "model_identity": {
+      "sha256": "6c99cc00ae910f6a532a80022cb4bc1939094527a089c29294b841c0bd87f74d",
+      "hash_kind": "file_sha256",
+      "filename": "Llama-3.2-3B-Instruct-Q4_K_M.gguf"
+    },
+    "exit_code": 0,
+    "contract": {
+      "cases": [
+        {
+          "test": "isolated-calibration-capability-and-reader-permissions",
+          "status": "PASS"
+        },
+        {
+          "test": "busy-calibration-hidden-allocation-and-cancellation",
+          "status": "PASS"
+        },
+        {
+          "test": "measurement-quality-scope-and-preferences-preserved",
+          "status": "PASS"
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,26 @@
-# QA de migración — 2026-12-03
+# QA de Alfred Desktop
+
+## 1.0.10 — calibración aislada y alcance de diagnóstico · 15 diciembre 2026
+
+Se corrige la detección limitada a API 1, que ocultaba API 2/3. Lectura compatible;
+medir exige API 3, roles y scheduler libre, revalida la capacidad y envía candidato
+privado. Reconoce calibrating sin mostrar plan experimental; mantiene cancelación
+separada. El job short_chat96 no activa flags ni cambia selección/presupuestos.
+El contador distingue warmup, cinco medidas y held-out. Se muestra ocupación y
+respaldo, ambos hilos, FA desconocida y coste real de checkpoints; una asignación
+no se etiqueta como calidad de toda la ventana.
+
+WinUI Release sin errores ni advertencias,7/7 contrato local y3/3 contra Server CPU
+1.0.15 temporal: permisos de lector, mantenimiento/cancelación, preferencias y
+revisión intactas. No se usó el perfil habitual ni se ejecutaron herramientas.
+No hay automatización visual nueva. Controles completos de recursos automáticos,
+tareas y presupuestos siguen pendientes. [Contrato y reproducción](SERVER_ADMIN.md).
+
+Instalador 1.0.10 no instalado;599 archivos verificados por tamaño/SHA, componentes
+x64, licencias y runtime autocontenido, sin Server/GGUF/perfil. Revisión embebida
+14e8930. [Identidades, hashes y evidencia](installer-evidence/desktop-1.0.10-delivery.json).
+
+## Histórico · migración del 3 de diciembre de 2026
 
 Se compiló Desktop .NET 11 x64 independiente, sin fuentes del motor/Server. El contrato ejecutable enlaza los servicios de producción, no un transporte de prueba. Los resultados locales están en `evidence/phase11-client-unit-complete.json` (5/5): DPAPI y credenciales vinculadas a conexión, importación AES-GCM e idempotencia, historial/revisiones/búsqueda/edición/borrado, extracción PDFium sin Server y rollback atómico ante cifrado corrupto. `phase11-migration-tests.txt` valida snapshot SQLite solo lectura, BOM, DPAPI, backup, idempotencia y cero copias de modelos.
 
