@@ -29,7 +29,7 @@ plan["largest_estimated_candidate_length"] = 49152;
 plan["calibration_candidate"] = new JsonObject { ["allocated_context_length"] = 16384 };
 var detail = AlfredApiClient.DescribeAllocation(allocation);
 Check(detail.Contains("estimado 49152") && detail.Contains("calibrada · 16384") &&
-    detail.Contains("máximo validado sin datos") && detail.Contains("automático"), "Context evidence");
+    detail.Contains("contexto de calibración sin datos") && detail.Contains("no implica calidad validada") && detail.Contains("automático"), "Context evidence");
 allocation["state"] = "processing";
 Check(AlfredApiClient.DescribeAllocation(allocation) == "", "Stale allocation when busy");
 allocation["state"] = "calibrating";

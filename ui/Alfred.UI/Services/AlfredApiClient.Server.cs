@@ -53,7 +53,7 @@ public sealed partial class AlfredApiClient
                 _ => "Motivo sin identificar"
             };
             lines.Add($"{plan["profile"]} · {explanation}");
-            lines.Add($"Nativo {Tokens("native_context_length")} · máximo del runtime {Tokens("runtime_max_context_length")} · mayor candidato estimado {Tokens("largest_estimated_candidate_length")} · máximo validado {Tokens("validated_max_context_length")}");
+            lines.Add($"Nativo {Tokens("native_context_length")} · máximo del runtime {Tokens("runtime_max_context_length")} · mayor candidato estimado {Tokens("largest_estimated_candidate_length")} · contexto de calibración {Tokens("validated_max_context_length")}");
             lines.Add($"Solicitado {(plan["requested_context_length"]?.ToString() == "0" ? "automático" : Tokens("requested_context_length"))} · recomendado {Tokens("recommended_context_length")} · disponibles para entrada y generación {Tokens("available_context_tokens")}");
             lines.Add($"Usados {Tokens("used_context_tokens")} · hilos {effective["n_threads"] ?? "sin datos"}/{effective["n_threads_batch"] ?? "sin datos"} · Flash Attention activa {plan["flash_attention_active"]?.ToString() ?? "desconocida"}");
             if (plan["prefix_checkpoint_bytes"] is JsonNode bytes)
@@ -63,7 +63,7 @@ public sealed partial class AlfredApiClient
             if (plan["calibration_evidence"] is JsonObject evidence)
                 lines.Add($"Selección medida · {evidence["workload"] ?? "tarea sin datos"} · {DescribeMeasuredResources(evidence["selected_resources"])} · solo el alcance de la prueba");
             if (plan["calibration_candidate"] is JsonObject calibration)
-                lines.Add($"Asignación calibrada · {calibration["allocated_context_length"]} tokens");
+                lines.Add($"Asignación calibrada · {calibration["allocated_context_length"]} tokens; no implica calidad validada en toda la ventana");
         }
         if (plan["speculative_mode_effective"]?.ToString() == "mtp")
         {
