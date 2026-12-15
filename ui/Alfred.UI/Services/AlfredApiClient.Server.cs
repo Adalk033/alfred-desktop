@@ -82,7 +82,11 @@ public sealed partial class AlfredApiClient
         var lines = new List<string> { $"Registro {result["state"] ?? "sin datos"} · tarea {result["workload"] ?? "sin datos"} · presupuesto {result["generation_budget"] ?? "sin datos"}" };
         if (result["last_run"] is JsonObject last)
         {
-            lines.Add($"Ejecución {last["state"]} · {last["stage"] ?? "sin etapa"} · {last["completed"] ?? 0}/{last["repetitions"] ?? 5} medidas · validación independiente {last["validation_status"] ?? "pendiente"}");
+            // The server's completed counter includes the warmup; held-out
+            // validation has a separate counter and must not inflate measures.
+            int measured = Math.Max(0, (last["completed"]?.GetValue<int>() ?? 0)
+                - (last["warmups"]?.GetValue<int>() ?? 0));
+            lines.Add($"Ejecución {last["state"]} · {last["stage"] ?? "sin etapa"} · {measured}/{last["repetitions"] ?? 5} medidas · validación independiente {last["validation_status"] ?? "pendiente"}");
             if (last["isolation"]?.ToString() == "ephemeral_resources") lines.Add("Candidatos aislados; preferencias conservadas.");
             if (last["reason"] is JsonNode reason) lines.Add("Resultado · " + reason);
         }
@@ -186,8 +190,18 @@ public sealed partial class AlfredApiClient
 
     public Task<JsonObject> ReadCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration", cancellationToken: token);
-    public Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token)
-        => AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post, new JsonObject(), token);
+    public async Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token)
+    {
+        var profile = Profile;
+        var status = await AdminAsync("api/v1/system/status", cancellationToken: token);
+        if (!ReferenceEquals(profile, Profile)) throw new OperationCanceledException("La conexión cambió.", token);
+        if (status["calibration_api"]?.GetValue<int>() is not >= 3)
+            throw new InvalidOperationException("Medir requiere Server 1.0.15 o posterior con calibración aislada.");
+        // The explicit private-candidate field also makes API 1 reject the
+        // request if an older server replaces this process after the probe.
+        return await AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post,
+            new JsonObject { ["resources"] = new JsonObject() }, token);
+    }
     public Task<JsonObject> CancelCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration/cancel", HttpMethod.Post, new JsonObject(), token);
 

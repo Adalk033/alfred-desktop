@@ -173,13 +173,14 @@ public sealed partial class ServerPage : Page
 
     private void UpdateActions()
     {
+        bool maintenance = _snapshot?.State == "calibrating";
         UnloadLoadedButton.Visibility = _snapshot?.CanManageModels == true ? Visibility.Visible : Visibility.Collapsed;
         PolicyEditor.Visibility = _snapshot?.CanManageSystem == true ? Visibility.Visible : Visibility.Collapsed;
-        ServerDownloadsList.IsEnabled = !_busy && !_refreshing && _snapshot != null;
+        ServerDownloadsList.IsEnabled = !maintenance && !_busy && !_refreshing && _snapshot != null;
         ServerModelsList.IsEnabled = !_busy && !_refreshing && _snapshot != null;
         UnloadLoadedButton.IsEnabled = !_busy && !_refreshing && _snapshot?.LoadedModel?.CanUnload == true;
-        IdleSecondsBox.IsEnabled = !_busy && _snapshot?.CanManageSystem == true;
-        SavePolicyButton.IsEnabled = !_busy && !_refreshing && _snapshot?.CanManageSystem == true && _policyInitialized;
+        IdleSecondsBox.IsEnabled = !maintenance && !_busy && _snapshot?.CanManageSystem == true;
+        SavePolicyButton.IsEnabled = !maintenance && !_busy && !_refreshing && _snapshot?.CanManageSystem == true && _policyInitialized;
         SetCalibrationActions();
     }
 

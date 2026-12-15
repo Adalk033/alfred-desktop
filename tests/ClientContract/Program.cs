@@ -42,7 +42,7 @@ detail = AlfredApiClient.DescribeAllocation(allocation);
 Check(detail.Contains("Flash Attention activa desconocida") && detail.Contains("91.1") && detail.Contains("38.3"), "Unknown FA and measured checkpoint costs");
 var job = JsonNode.Parse("""
     {"state":"valid","workload":"short_chat","generation_budget":96,
-    "last_run":{"state":"completed","completed":5,"repetitions":5,"validation_status":"held_out_pass","isolation":"ephemeral_resources"},
+    "last_run":{"state":"completed","completed":6,"warmups":1,"repetitions":5,"validation_status":"held_out_pass","isolation":"ephemeral_resources"},
     "record":{"allocated_context":98304,"verified_repetitions":5,"validation_status":"held_out_pass",
     "resource_inputs":{"n_threads":8,"n_threads_batch":8},"samples":[{"prompt_occupancy":0.01}]}}
     """)!.AsObject();
