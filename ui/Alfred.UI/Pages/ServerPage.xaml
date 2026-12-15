@@ -84,7 +84,7 @@
                 <ComboBox x:Name="CalibrationModel" Header="Modelo" DisplayMemberPath="DisplayName" SelectedValuePath="AdminId" SelectionChanged="OnCalibrationSelection" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="ReadCalibration" Content="Consultar" Click="OnReadCalibration" />
-                    <Button x:Name="RunCalibration" Content="Medir chat corto" Click="OnRunCalibration" />
+                    <Button x:Name="RunCalibration" Content="Medir chat corto (96 tokens)" Click="OnRunCalibration" />
                     <Button x:Name="CancelCalibration" Content="Cancelar medición" Click="OnCancelCalibration" />
                 </StackPanel>
                 <TextBlock x:Name="CalibrationHint" TextWrapping="Wrap" FontSize="12" />

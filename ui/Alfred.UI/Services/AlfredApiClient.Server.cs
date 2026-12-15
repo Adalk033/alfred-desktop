@@ -79,14 +79,14 @@ public sealed partial class AlfredApiClient
 
     internal static string DescribeCalibration(JsonObject result)
     {
-        var lines = new List<string> { $"Registro {result["state"] ?? "sin datos"} · tarea {result["workload"] ?? "sin datos"} · presupuesto {result["generation_budget"] ?? "sin datos"}" };
+        var lines = new List<string> { $"Registro {result["state"] ?? "sin datos"} · selección {result["workload"] ?? "sin datos"} · presupuesto {result["generation_budget"] ?? "sin datos"}" };
         if (result["last_run"] is JsonObject last)
         {
             // The server's completed counter includes the warmup; held-out
             // validation has a separate counter and must not inflate measures.
             int measured = Math.Max(0, (last["completed"]?.GetValue<int>() ?? 0)
                 - (last["warmups"]?.GetValue<int>() ?? 0));
-            lines.Add($"Ejecución {last["state"]} · {last["stage"] ?? "sin etapa"} · {measured}/{last["repetitions"] ?? 5} medidas · validación independiente {last["validation_status"] ?? "pendiente"}");
+            lines.Add($"Ejecución {last["state"]} · tarea {last["workload"] ?? "sin datos"} · presupuesto {last["generation_budget"] ?? "sin datos"} · {last["stage"] ?? "sin etapa"} · {measured}/{last["repetitions"] ?? 5} medidas · validación independiente {last["validation_status"] ?? "pendiente"}");
             if (last["isolation"]?.ToString() == "ephemeral_resources") lines.Add("Candidatos aislados; preferencias conservadas.");
             if (last["reason"] is JsonNode reason) lines.Add("Resultado · " + reason);
         }
@@ -200,7 +200,7 @@ public sealed partial class AlfredApiClient
         // The explicit private-candidate field also makes API 1 reject the
         // request if an older server replaces this process after the probe.
         return await AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post,
-            new JsonObject { ["resources"] = new JsonObject() }, token);
+            new JsonObject { ["resources"] = new JsonObject(), ["workload"] = "short_chat", ["max_completion_tokens"] = 96 }, token);
     }
     public Task<JsonObject> CancelCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration/cancel", HttpMethod.Post, new JsonObject(), token);

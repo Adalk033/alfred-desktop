@@ -5,7 +5,7 @@ Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your l
 ## What's new in 1.0.10
 
 The Server page reads calibration APIs 1–3 and recognizes isolated calibration
-as a busy state. Starting a short-chat measurement requires API 3 (Server 1.0.15),
+as a busy state. Starting a 96-token short-chat measurement requires API 3 (Server 1.0.15),
 the existing permissions and an idle scheduler; cancel and read remain separate.
 Calibration never activates automatic resource choices from Desktop.
 

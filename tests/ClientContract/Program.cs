@@ -41,14 +41,15 @@ plan["prefix_checkpoint_restore_ms"] = 38.3;
 detail = AlfredApiClient.DescribeAllocation(allocation);
 Check(detail.Contains("Flash Attention activa desconocida") && detail.Contains("91.1") && detail.Contains("38.3"), "Unknown FA and measured checkpoint costs");
 var job = JsonNode.Parse("""
-    {"state":"valid","workload":"short_chat","generation_budget":96,
-    "last_run":{"state":"completed","completed":6,"warmups":1,"repetitions":5,"validation_status":"held_out_pass","isolation":"ephemeral_resources"},
+    {"state":"valid","workload":"long_document_retrieval","generation_budget":512,
+    "last_run":{"state":"completed","workload":"short_chat","generation_budget":96,"completed":6,"warmups":1,"repetitions":5,"validation_status":"held_out_pass","isolation":"ephemeral_resources"},
     "record":{"allocated_context":98304,"verified_repetitions":5,"validation_status":"held_out_pass",
     "resource_inputs":{"n_threads":8,"n_threads_batch":8},"samples":[{"prompt_occupancy":0.01}]}}
     """)!.AsObject();
 var jobText = AlfredApiClient.DescribeCalibration(job);
 Check(jobText.Contains("5/5 medidas") && jobText.Contains("no valida toda la ventana") && jobText.Contains("98304")
-    && jobText.Contains("preferencias conservadas") && jobText.Contains("Hilos lote 8"), "Calibration quality scope and independent validation");
+    && jobText.Contains("preferencias conservadas") && jobText.Contains("Hilos lote 8")
+    && jobText.Contains("presupuesto 512") && jobText.Contains("presupuesto 96"), "Calibration quality scope, selected budget and independent validation");
 Check(!new ServerAdminSnapshot { State="calibrating",CanCalibrate=true,ActiveRequests=0,QueuedRequests=0 }.CanStartCalibration
     && new ServerAdminSnapshot { State="calibrating" }.IsBusy
     && !new ServerAdminSnapshot { State="idle",CanCalibrate=true,ActiveRequests=0,QueuedRequests=1 }.CanStartCalibration

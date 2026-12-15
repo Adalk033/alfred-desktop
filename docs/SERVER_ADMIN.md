@@ -11,7 +11,7 @@ Se usa la URL y clave del perfil activo. Lectura: `system:read` y `models:read`.
 - **Recursos** muestra VRAM usada/total del dispositivo y RAM disponible/total del sistema. No atribuye toda la memoria del equipo al modelo ni sustituye lecturas ausentes por ceros.
 - **Liberación automática por inactividad**: 0 mantiene el modelo residente; 1–86400 son segundos sin consultas. Editar prepara un borrador; **Aplicar política en Server** lo guarda para todos los clientes. Abrir/actualizar la sección no modifica esta política y la monitorización conserva un borrador que esté editándose.
 
-Durante carga o generación, el contrato actual devuelve `state=processing` y no publica el ID del modelo. La vista muestra esa limitación y deshabilita acciones de memoria mientras está ocupado; no presenta el modelo del chat como si fuera el residente. Al finalizar se consulta el ID real. Server no necesita una actualización para esta sección.
+Durante carga o generación, el contrato devuelve `state=processing` o `loading` y no publica el ID del modelo. La vista muestra esa limitación y deshabilita acciones de memoria mientras está ocupado; no presenta el modelo del chat como si fuera el residente. Al finalizar se consulta el ID real. Los controles originales de carga/liberación mantienen compatibilidad; la medición aislada descrita abajo requiere Server 1.0.15.
 
 La liberación usa la API y conserva GGUF, claves y conversaciones. No detiene el proceso Server ni impide nuevas cargas por demanda. Cerrar Desktop deja vivo al Server compartido. La sección no altera servicios, firewall, puertos o arranque del sistema.
 
@@ -41,7 +41,7 @@ contexto asignado no significa calidad validada en toda la ventana. La asignaci�
 muestra ambos hilos, FA desconocida si no es observable y costes de checkpoint
 cuando existen. Null no se convierte en coste cero.
 
-El botón mide chat corto; selección de tareas/presupuestos, flags automáticos de
+El botón mide chat corto con 96 tokens; selección de tareas/presupuestos, flags automáticos de
 seis recursos y búsqueda de candidatos siguen pendientes. La UI no replica el
 planificador ni activa automáticamente recomendaciones.
 
