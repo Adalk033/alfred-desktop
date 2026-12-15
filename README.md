@@ -1,8 +1,22 @@
-# Alfred Desktop 1.0.9
+# Alfred Desktop 1.0.10
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
-## What's new in 1.0.9
+## What's new in 1.0.10
+
+The Server page reads calibration APIs 1–3 and recognizes isolated calibration
+as a busy state. Starting a short-chat measurement requires API 3 (Server 1.0.15),
+the existing permissions and an idle scheduler; cancel and read remain separate.
+Calibration never activates automatic resource choices from Desktop.
+
+Diagnostics distinguish five measured samples from independent validation,
+show task, budget, measured occupancy, resource inputs and fallback, and explain
+that an allocated context is not full-window quality evidence. Allocation details
+show both thread counts, unknown Flash Attention and observed checkpoint costs.
+Advanced automatic-resource controls and task selection remain pending. Existing
+profiles and credentials are preserved; no automatic installation is performed.
+
+## Changes introduced in 1.0.9
 
 With Server 1.0.8, open **Models → Advanced settings** for the selected model. The resource summary separates configured, recommended and allocated context. Select **Auto** and **Aplicar recursos en Server** to clear fixed context and layer overrides on the next load. Performance prioritizes GPU placement. Long Context prioritizes the window. Manual lets you set both numbers. Keeping the current profile preserves those settings while you change other resources.
 

@@ -49,7 +49,7 @@
                     <TextBlock x:Name="LoadedNameText" Text="Modelo residente no disponible" TextWrapping="Wrap" FontSize="16" />
                     <TextBlock x:Name="LoadedIdText" TextWrapping="Wrap" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="BusyHintText" Visibility="Collapsed" TextWrapping="Wrap"
-                               Text="Server está procesando o cargando un modelo. Esta API no informa el ID mientras está ocupado; se actualizará al terminar." />
+                               Text="Server está ocupado con inferencia, carga o calibración. El modelo de producción se actualizará al terminar." />
                     <Button x:Name="UnloadLoadedButton" Content="Liberar modelo cargado" Click="OnUnloadLoaded" IsEnabled="False" Visibility="Collapsed" />
                 </StackPanel>
             </Border>
@@ -80,13 +80,14 @@
             </Border>
 
             <StackPanel x:Name="CalibrationPanel" Visibility="Collapsed" Spacing="8">
-                <TextBlock Text="Calibración de generación de texto corto" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="Calibración medida" FontSize="16" FontWeight="SemiBold" />
                 <ComboBox x:Name="CalibrationModel" Header="Modelo" DisplayMemberPath="DisplayName" SelectedValuePath="AdminId" SelectionChanged="OnCalibrationSelection" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="ReadCalibration" Content="Consultar" Click="OnReadCalibration" />
-                    <Button x:Name="RunCalibration" Content="Medir 6 generaciones" Click="OnRunCalibration" />
+                    <Button x:Name="RunCalibration" Content="Medir chat corto" Click="OnRunCalibration" />
                     <Button x:Name="CancelCalibration" Content="Cancelar medición" Click="OnCancelCalibration" />
                 </StackPanel>
+                <TextBlock x:Name="CalibrationHint" TextWrapping="Wrap" FontSize="12" />
                 <TextBlock x:Name="CalibrationResult" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel x:Name="DownloadsPanel" Visibility="Collapsed" Spacing="8">

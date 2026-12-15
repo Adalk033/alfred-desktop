@@ -97,7 +97,7 @@ public sealed partial class ServerPage : Page
             }
             AllocationText.Text = snapshot.AllocationDetail;
             ConnectionInfoBar.IsOpen = false;
-            StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
+            StateText.Text = snapshot.State switch { "loaded" => "Modelo cargado", "idle" => "Motor libre · sin modelo residente", "calibrating" => "Calibración aislada en curso", "processing" or "loading" => "Server ocupado", _ => "Estado desconocido" };
             BackendText.Text = $"Server {snapshot.Version} · {snapshot.Backend} · {(snapshot.Offline ? "Modo offline" : "Red habilitada")} · {snapshot.UptimeSeconds / 60:N1} min activo";
             SchedulerText.Text = snapshot.ActiveRequests.HasValue && snapshot.QueuedRequests.HasValue
                 ? $"{snapshot.ActiveRequests} solicitudes activas · {snapshot.QueuedRequests} en cola · llama.cpp {snapshot.EngineRevision}" +
@@ -130,6 +130,9 @@ public sealed partial class ServerPage : Page
                 CalibrationModel.SelectedValue = selectedCalibration;
             }
             RunCalibration.Visibility = CancelCalibration.Visibility = snapshot.CanCalibrate ? Visibility.Visible : Visibility.Collapsed;
+            CalibrationHint.Text = snapshot.CalibrationApi < 3
+                ? "Consulta disponible. Medir requiere Server 1.0.15 o posterior con calibración aislada."
+                : "Una preparación, cinco medidas frías y una validación independiente. No cambia preferencias ni activa selección automática. Requiere Server libre y permisos de calibración.";
             ServerModelsList.ItemsSource = snapshot.Models;
             ServerDownloadsList.ItemsSource = snapshot.Downloads;
             DownloadsPanel.Visibility = snapshot.Downloads.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -177,6 +180,7 @@ public sealed partial class ServerPage : Page
         UnloadLoadedButton.IsEnabled = !_busy && !_refreshing && _snapshot?.LoadedModel?.CanUnload == true;
         IdleSecondsBox.IsEnabled = !_busy && _snapshot?.CanManageSystem == true;
         SavePolicyButton.IsEnabled = !_busy && !_refreshing && _snapshot?.CanManageSystem == true && _policyInitialized;
+        SetCalibrationActions();
     }
 
     private async void OnRefresh(object sender, RoutedEventArgs args) => await RefreshAsync();
@@ -221,8 +225,11 @@ public sealed partial class ServerPage : Page
     {
         bool selected = CalibrationModel.SelectedValue is string;
         CalibrationModel.IsEnabled = _calibrating == null;
-        RunCalibration.IsEnabled = selected && _calibrating == null;
-        ReadCalibration.IsEnabled = CancelCalibration.IsEnabled = selected;
+        RunCalibration.IsEnabled = selected && CalibrationModel.SelectedItem is ServerAdminModel { Installed: true }
+            && _calibrating == null && !_busy && !_refreshing && _snapshot?.CanStartCalibration == true;
+        ReadCalibration.IsEnabled = selected;
+        CancelCalibration.IsEnabled = selected && _snapshot?.CanCalibrate == true
+            && (_calibrating != null || _snapshot.State == "calibrating");
     }
 
     private async Task CalibrationAction(string action)
@@ -233,21 +240,16 @@ public sealed partial class ServerPage : Page
         {
             if (action == "run")
             {
-                if (_calibrating != null) return;
+                if (_calibrating != null || _snapshot?.CanStartCalibration != true) return;
                 _calibrating = id;
                 SetCalibrationActions();
-                CalibrationResult.Text = "Medición en curso…";
+                CalibrationResult.Text = "Medición aislada en curso; preferencias conservadas…";
                 await _api.RunCalibrationAsync(id, _lifetime.Token);
             }
             else if (action == "cancel") await _api.CancelCalibrationAsync(id, _lifetime.Token);
             var result = await _api.ReadCalibrationAsync(id, _lifetime.Token);
             if (!Current(generation) || !Equals(CalibrationModel.SelectedValue, id)) return;
-            var last = result["last_run"];
-            var record = result["record"];
-            CalibrationResult.Text = $"Registro {result["state"]} · Ejecución {last?["state"]?.ToString() ?? "sin mediciones"}";
-            if (last != null) CalibrationResult.Text += $" · {last["completed"]}/6";
-            if (record != null) CalibrationResult.Text += $" · {record["decode_tps_median"]?.GetValue<double>():F2} tokens/s · contexto asignado {record["allocated_context"]}";
-            if (last?["reason"] is { } reason) CalibrationResult.Text += " · " + reason;
+            CalibrationResult.Text = AlfredApiClient.DescribeCalibration(result);
         }
         catch (Exception error)
         {

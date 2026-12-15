@@ -32,6 +32,28 @@ Check(detail.Contains("estimado 49152") && detail.Contains("calibrada · 16384")
     detail.Contains("máximo validado sin datos") && detail.Contains("automático"), "Context evidence");
 allocation["state"] = "processing";
 Check(AlfredApiClient.DescribeAllocation(allocation) == "", "Stale allocation when busy");
+allocation["state"] = "calibrating";
+Check(AlfredApiClient.DescribeAllocation(allocation) == "", "Experimental allocation exposed during calibration");
+allocation["state"] = "loaded";
+plan["flash_attention_active"] = null;
+plan["prefix_checkpoint_capture_ms"] = 91.1;
+plan["prefix_checkpoint_restore_ms"] = 38.3;
+detail = AlfredApiClient.DescribeAllocation(allocation);
+Check(detail.Contains("Flash Attention activa desconocida") && detail.Contains("91.1") && detail.Contains("38.3"), "Unknown FA and measured checkpoint costs");
+var job = JsonNode.Parse("""
+    {"state":"valid","workload":"short_chat","generation_budget":96,
+    "last_run":{"state":"completed","completed":5,"repetitions":5,"validation_status":"held_out_pass","isolation":"ephemeral_resources"},
+    "record":{"allocated_context":98304,"verified_repetitions":5,"validation_status":"held_out_pass",
+    "resource_inputs":{"n_threads":8,"n_threads_batch":8},"samples":[{"prompt_occupancy":0.01}]}}
+    """)!.AsObject();
+var jobText = AlfredApiClient.DescribeCalibration(job);
+Check(jobText.Contains("5/5 medidas") && jobText.Contains("no valida toda la ventana") && jobText.Contains("98304")
+    && jobText.Contains("preferencias conservadas") && jobText.Contains("Hilos lote 8"), "Calibration quality scope and independent validation");
+Check(!new ServerAdminSnapshot { State="calibrating",CanCalibrate=true,ActiveRequests=0,QueuedRequests=0 }.CanStartCalibration
+    && new ServerAdminSnapshot { State="calibrating" }.IsBusy
+    && !new ServerAdminSnapshot { State="idle",CanCalibrate=true,ActiveRequests=0,QueuedRequests=1 }.CanStartCalibration
+    && !new ServerAdminSnapshot { State="idle",CanCalibrate=true }.CanStartCalibration,
+    "Calibration admission must reject busy, queued and unknown scheduler states");
 Check(HuggingFaceService.ParseLink("https://huggingface.co/org/repo/tree/v2") == ("org/repo", "v2", null), "tree revision");
 foreach (var verb in new[] { "blob", "resolve" })
     Check(HuggingFaceService.ParseLink($"https://huggingface.co/org/repo/{verb}/main/sub/q.gguf?download=true")
@@ -250,6 +272,67 @@ else if (args[0] == "import-models")
         try { await api.ImportServerModelAsync(Path.Combine(Path.GetTempPath(), "unapproved-import-root", "missing.gguf")); }
         catch (ServerApiException error) { denied = error.Status is 400 or 403; }
         Check(denied, "Import escaped Server path policy");
+    });
+}
+else if (args[0] == "calibration-admin")
+{
+    _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
+    string url = Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!;
+    string model = Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL")!;
+    string id = Environment.GetEnvironmentVariable("ALFRED_TEST_ADMIN_ID")!;
+    using var api = new AlfredApiClient(new ConnectionProfile { BaseUrl=url,Model=model,
+        EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")! });
+    var before = await api.AdminAsync("api/v1/models/" + id);
+    await Case("isolated-calibration-capability-and-reader-permissions", async () =>
+    {
+        var state = await api.GetServerAdminSnapshotAsync();
+        Check(state.CalibrationApi==3 && state.CalibrationAvailable && state.CanStartCalibration, "API 3 hidden or idle calibration unavailable");
+        using var reader = new AlfredApiClient(new ConnectionProfile { BaseUrl=url,Model=model,
+            EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_READER_KEY")! });
+        var readState = await reader.GetServerAdminSnapshotAsync();
+        Check(readState.CalibrationAvailable && !readState.CanCalibrate && !readState.CanStartCalibration, "Read-only calibration grants widened");
+        bool denied=false;
+        try { await reader.CancelCalibrationAsync(id,default); } catch(ServerApiException e) { denied=e.Status==403; }
+        Check(denied,"Read-only key could cancel calibration");
+    });
+    await Case("busy-calibration-hidden-allocation-and-cancellation", async () =>
+    {
+        var running=api.RunCalibrationAsync(id,default);
+        try
+        {
+            bool observed=false;
+            for(int attempt=0;attempt<200 && !running.IsCompleted;attempt++)
+            {
+                var state=await api.GetServerAdminSnapshotAsync();
+                if(state.State=="calibrating")
+                {
+                    Check(state.IsBusy && !state.CanStartCalibration && state.AllocationDetail==""
+                        && state.Models.All(m=>m.Loaded==null && !m.CanLoad && !m.CanUnload),"Candidate shown as production or conflicting action enabled");
+                    observed=true;break;
+                }
+                await Task.Delay(10);
+            }
+            Check(observed,"Active isolated job not observed");
+            await api.CancelCalibrationAsync(id,default);
+            bool cancelled=false;
+            try { await running; } catch(ServerApiException e) { cancelled=e.Status==409; }
+            Check(cancelled,"Cancellation did not interrupt measurement");
+        }
+        finally { if(!running.IsCompleted) { try { await api.CancelCalibrationAsync(id,default);await running; } catch { } } }
+        var result=await api.ReadCalibrationAsync(id,default);
+        Check(result["last_run"]?["state"]?.ToString()=="cancelled","Job not cancelled");
+        var after=await api.AdminAsync("api/v1/models/"+id);
+        Check(JsonNode.DeepEquals(before["resources"],after["resources"]) && JsonNode.DeepEquals(before["revision"],after["revision"]),"Cancelled UI calibration changed preferences");
+    });
+    await Case("measurement-quality-scope-and-preferences-preserved", async () =>
+    {
+        await api.RunCalibrationAsync(id,default);
+        var result=await api.ReadCalibrationAsync(id,default);
+        Check(result["state"]?.ToString()=="valid" && result["record"]?["measurement_schema"]?.GetValue<int>()==6,"Verified record unavailable");
+        var text=AlfredApiClient.DescribeCalibration(result);
+        Check(text.Contains("5/5 medidas") && text.Contains("no valida toda la ventana") && text.Contains("Hilos lote"),"Measurement scope missing");
+        var after=await api.AdminAsync("api/v1/models/"+id);
+        Check(JsonNode.DeepEquals(before["resources"],after["resources"]) && JsonNode.DeepEquals(before["revision"],after["revision"]),"Measurement activated or changed preferences");
     });
 }
 else if (args[0] == "server-admin")

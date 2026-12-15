@@ -190,6 +190,7 @@ public sealed class ServerAdminSnapshot
     public string State { get; init; } = "unknown";
     public string? LoadedModelId { get; set; }
     public bool CalibrationAvailable { get; init; }
+    public int CalibrationApi { get; init; }
     public bool CanCalibrate { get; init; }
     public int? ActiveRequests { get; init; }
     public int? QueuedRequests { get; init; }
@@ -212,8 +213,9 @@ public sealed class ServerAdminSnapshot
     public long? RamTotalBytes { get; init; }
     public List<ServerAdminModel> Models { get; } = [];
     public List<ServerDownload> Downloads { get; } = [];
-    public bool IsBusy => State is "processing" or "loading";
+    public bool IsBusy => State is "processing" or "loading" or "calibrating";
     public bool IsIdle => State is "loaded" or "idle";
+    public bool CanStartCalibration => CanCalibrate && IsIdle && ActiveRequests == 0 && QueuedRequests == 0;
     public ServerAdminModel? LoadedModel => IsIdle ? Models.FirstOrDefault(model => model.Loaded == true) : null;
 }
 

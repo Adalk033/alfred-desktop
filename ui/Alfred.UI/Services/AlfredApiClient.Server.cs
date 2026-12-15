@@ -6,6 +6,16 @@ namespace Alfred.UI.Services;
 
 public sealed partial class AlfredApiClient
 {
+    private static string DescribeMeasuredResources(JsonNode? resources)
+    {
+        if (resources is not JsonObject values) return "sin recursos seleccionados";
+        var labels = new[] { ("n_batch", "Lote"), ("n_ubatch", "Microlote"),
+            ("cache_type_k", "KV K"), ("cache_type_v", "KV V"),
+            ("n_threads", "Hilos"), ("n_threads_batch", "Hilos lote") };
+        return string.Join(" · ", labels.Where(field => values[field.Item1] != null)
+            .Select(field => field.Item2 + " " + values[field.Item1]));
+    }
+
     internal static string DescribeCertificate(JsonNode? network)
     {
         if (network?["active"]?["enabled"]?.GetValue<bool>() != true) return "";
@@ -45,9 +55,13 @@ public sealed partial class AlfredApiClient
             lines.Add($"{plan["profile"]} · {explanation}");
             lines.Add($"Nativo {Tokens("native_context_length")} · máximo del runtime {Tokens("runtime_max_context_length")} · mayor candidato estimado {Tokens("largest_estimated_candidate_length")} · máximo validado {Tokens("validated_max_context_length")}");
             lines.Add($"Solicitado {(plan["requested_context_length"]?.ToString() == "0" ? "automático" : Tokens("requested_context_length"))} · recomendado {Tokens("recommended_context_length")} · disponibles para entrada y generación {Tokens("available_context_tokens")}");
-            lines.Add($"Usados {Tokens("used_context_tokens")} · hilos {effective["n_threads"] ?? "sin datos"} · Flash Attention activa {Tokens("flash_attention_active")}");
+            lines.Add($"Usados {Tokens("used_context_tokens")} · hilos {effective["n_threads"] ?? "sin datos"}/{effective["n_threads_batch"] ?? "sin datos"} · Flash Attention activa {plan["flash_attention_active"]?.ToString() ?? "desconocida"}");
             if (plan["prefix_checkpoint_bytes"] is JsonNode bytes)
                 lines.Add($"Checkpoint · {bytes} bytes · {Tokens("prefix_checkpoint_tokens")} tokens");
+            if (plan["prefix_checkpoint_capture_ms"] != null || plan["prefix_checkpoint_restore_ms"] != null)
+                lines.Add($"Checkpoint · captura {Tokens("prefix_checkpoint_capture_ms")} ms · restauración {Tokens("prefix_checkpoint_restore_ms")} ms (incluye sincronía)");
+            if (plan["calibration_evidence"] is JsonObject evidence)
+                lines.Add($"Selección medida · {evidence["workload"] ?? "tarea sin datos"} · {DescribeMeasuredResources(evidence["selected_resources"])} · solo el alcance de la prueba");
             if (plan["calibration_candidate"] is JsonObject calibration)
                 lines.Add($"Asignación calibrada · {calibration["allocated_context_length"]} tokens");
         }
@@ -60,6 +74,28 @@ public sealed partial class AlfredApiClient
         else if (plan["speculative_mode_effective"]?.ToString() == "disabled")
             lines.Add(plan["speculative_fallback_reason"] is JsonNode reason
                 ? $"Generación convencional · {reason}" : "Generación convencional");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    internal static string DescribeCalibration(JsonObject result)
+    {
+        var lines = new List<string> { $"Registro {result["state"] ?? "sin datos"} · tarea {result["workload"] ?? "sin datos"} · presupuesto {result["generation_budget"] ?? "sin datos"}" };
+        if (result["last_run"] is JsonObject last)
+        {
+            lines.Add($"Ejecución {last["state"]} · {last["stage"] ?? "sin etapa"} · {last["completed"] ?? 0}/{last["repetitions"] ?? 5} medidas · validación independiente {last["validation_status"] ?? "pendiente"}");
+            if (last["isolation"]?.ToString() == "ephemeral_resources") lines.Add("Candidatos aislados; preferencias conservadas.");
+            if (last["reason"] is JsonNode reason) lines.Add("Resultado · " + reason);
+        }
+        if (result["record"] is JsonObject record)
+        {
+            lines.Add($"Contexto asignado {record["allocated_context"]} · {record["verified_repetitions"]} medidas verificadas · {record["validation_status"]}");
+            var occupancies = record["samples"]?.AsArray().OfType<JsonObject>()
+                .Select(sample => sample["prompt_occupancy"]?.GetValue<double>()).OfType<double>().ToArray() ?? [];
+            if (occupancies.Length > 0) lines.Add($"Ocupación medida {occupancies.Min():P1}–{occupancies.Max():P1}");
+            if (record["resource_inputs"] != null) lines.Add("Recursos medidos · " + DescribeMeasuredResources(record["resource_inputs"]));
+        }
+        else lines.Add("Sin registro compatible: se conserva la configuración de respaldo.");
+        lines.Add("La calidad corresponde a la tarea y ocupación medidas; no valida toda la ventana.");
         return string.Join(Environment.NewLine, lines);
     }
 
@@ -89,8 +125,9 @@ public sealed partial class AlfredApiClient
         {
             ServerRoot = root, State = status["state"]?.GetValue<string>() ?? "unknown",
             LoadedModelId = status["loaded_model"]?.GetValue<string>(),
-            CalibrationAvailable = status["calibration_api"]?.GetValue<int>() == 1 && scope("models:read"),
-            CanCalibrate = scope("calibration:manage") && scope("models:manage") && scope("inference:execute"),
+            CalibrationApi = status["calibration_api"]?.GetValue<int>() ?? 0,
+            CalibrationAvailable = status["calibration_api"]?.GetValue<int>() >= 1 && scope("models:read"),
+            CanCalibrate = status["calibration_api"]?.GetValue<int>() >= 3 && scope("calibration:manage") && scope("models:manage") && scope("inference:execute"),
             ActiveRequests = status["scheduler"]?["active"]?.GetValue<int>(),
             QueuedRequests = status["scheduler"]?["queued"]?.GetValue<int>(),
             EngineRevision = status["llama_commit"]?.GetValue<string>(),
