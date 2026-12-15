@@ -37,6 +37,9 @@ with tempfile.TemporaryDirectory(prefix='alfred-desktop-calibration110-') as roo
   s.start(8192,plan_only=True)
   status=s.api('/api/v1/system/status');assert status['calibration_api']>=3
   report['server_identity']={k:status.get(k) for k in ('version','source_revision','binary_sha256','calibration_api')}
+  manifest=s.api(s.route)
+  report['model_identity']={k:manifest.get(k) for k in ('sha256','hash_kind')}
+  report['model_identity']['filename']=a.model.name
   reader=s.api('/api/v1/keys',dict(name='temporary desktop observer',scopes=['system:read','models:read'],
    allowed_models=[s.model_id]),expected=201)['key']
   s.secrets.append(reader)
