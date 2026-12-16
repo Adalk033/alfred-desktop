@@ -13,6 +13,9 @@ public sealed partial class AlfredApiClient
         try {state=await AdminAsync(ServerModelRoute(model["admin_id"]!.ToString())+"/configuration",cancellationToken:token);}
         catch(ServerApiException error) when(error.Status==404){return null;}
         if(state["configuration_api"]?.GetValue<int>() is not >=2)return null;
+        var discovery=await AdminAsync("v1/models/"+string.Join('/',modelId.Split('/').Select(Uri.EscapeDataString)),cancellationToken:token);
+        state["discovery_context"]=discovery["alfred"]?["context"]?.DeepClone();
+        state["native_context"]=advertised["metadata"]?["native_context_length"]?.DeepClone();
         if(!ReferenceEquals(profile,Profile) || root!=Profile.ServerRoot.AbsoluteUri || modelId!=Profile.Model)throw new OperationCanceledException("La conexión o modelo cambió",token);
         var capabilities=new JsonObject {["resource_parameters"]=state["parameters"]!.DeepClone(),["resource_defaults"]=state["defaults"]!.DeepClone()};
         return new ResourceDraft(state,capabilities){BoundModel=modelId,BoundServer=root};

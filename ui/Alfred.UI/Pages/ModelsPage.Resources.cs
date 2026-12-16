@@ -28,6 +28,8 @@ public sealed partial class ModelsPage
             AutoTuneButton.Visibility=LowMemoryButton.Visibility=draft==null?Visibility.Visible:Visibility.Collapsed;
             if(draft==null){RefreshProfileFields();return;}
             ResourceSummary.Text=$"Modelo {draft.BoundModel} · revisión {draft.Snapshot["revision"]} · perfil {draft.Snapshot["resources"]?["load_profile"] ?? draft.Defaults["load_profile"]}\nValores efectivos solo para la revisión cargada. Performance conserva su política GPU; Manual requiere contexto y capas resueltos explícitos y usa valores de respaldo sin selección del Registry.";
+            var context=draft.Snapshot["discovery_context"];
+            ResourceSummary.Text+=$"\nTecho administrativo: {context?["administrative_limit"]?.ToString() ?? "desconocido"} · Declarado por el modelo: {draft.Snapshot["native_context"]?.ToString() ?? "desconocido"}\nAnunciado: {context?["advertised"]?.ToString() ?? "desconocido"} · Histórico asignado: {context?["previously_allocated"]?.ToString() ?? "sin datos"} · Máximo estimado: {context?["estimated_max"]?.ToString() ?? "sin estimación"}\nEfectivo de esta revisión: {draft.Trace["n_ctx"]?["effective"]?.ToString() ?? "desconocido"} · Ventana con calidad certificada: {context?["validated_max"]?.ToString() ?? "sin evidencia"}. Anunciar o asignar contexto no certifica toda la ventana.";
             ResourceFields.Children.Clear();
             foreach(var spec in draft.Schema.OfType<JsonObject>())AddResourceField(draft,spec);
             RefreshProfileFields();
