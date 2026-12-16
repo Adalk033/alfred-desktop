@@ -226,7 +226,10 @@ public sealed partial class ServerPage : Page
     {
         bool selected = CalibrationModel.SelectedValue is string;
         CalibrationModel.IsEnabled = _calibrating == null;
+        CalibrationCandidate.IsEnabled=CalibrationWorkload.IsEnabled=CalibrationBudget.IsEnabled=
+            _calibrating==null && _snapshot?.CanCalibrate==true && !_busy;
         RunCalibration.IsEnabled = selected && CalibrationModel.SelectedItem is ServerAdminModel { Installed: true }
+            && CalibrationWorkload.SelectedItem is string && CalibrationBudget.SelectedItem is int
             && _calibrating == null && !_busy && !_refreshing && _snapshot?.CanStartCalibration == true;
         ReadCalibration.IsEnabled = selected;
         CancelCalibration.IsEnabled = selected && _snapshot?.CanCalibrate == true
@@ -246,7 +249,16 @@ public sealed partial class ServerPage : Page
                 SetCalibrationActions();
                 CalibrationResult.Text = "Medición aislada en curso; preferencias conservadas…";
                 if (CalibrationWorkload.SelectedItem is not string workload || CalibrationBudget.SelectedItem is not int budget) throw new InvalidOperationException("Consulta las tareas disponibles antes de medir.");
-                await _api.RunCalibrationAsync(id, workload, budget, _lifetime.Token);
+                var candidate=new System.Text.Json.Nodes.JsonObject();
+                foreach(var (field,box) in new[]{("n_batch",CalibrationBatch),("n_ubatch",CalibrationUbatch),("n_threads",CalibrationThreads),("n_threads_batch",CalibrationBatchThreads)})
+                {
+                    if(double.IsNaN(box.Value))continue;
+                    if(!double.IsFinite(box.Value) || box.Value!=Math.Truncate(box.Value))throw new InvalidOperationException("Introduce un entero o deja vacío: "+box.Header);
+                    candidate[field]=(int)box.Value;
+                }
+                if(CalibrationCacheK.SelectedIndex>0)candidate["cache_type_k"]=(string)CalibrationCacheK.SelectedItem;
+                if(CalibrationCacheV.SelectedIndex>0)candidate["cache_type_v"]=(string)CalibrationCacheV.SelectedItem;
+                await _api.RunCalibrationAsync(id, workload, budget, candidate, _lifetime.Token);
             }
             else if (action == "cancel") await _api.CancelCalibrationAsync(id, _lifetime.Token);
             var result = await _api.ReadCalibrationAsync(id, _lifetime.Token);

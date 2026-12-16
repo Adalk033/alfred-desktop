@@ -276,6 +276,45 @@ else if (args[0] == "import-models")
         Check(denied, "Import escaped Server path policy");
     });
 }
+else if (args[0] == "hybrid-admin")
+{
+    _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
+    string url=Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!,model=Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL")!;
+    using var api=new AlfredApiClient(new ConnectionProfile{BaseUrl=url,Model=model,EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")!});
+    await Case("production-resource-draft-fixed-context-and-profile",async()=>
+    {
+        var d=await api.ReadResourceDraftAsync() ?? throw new Exception("Configuration API missing");
+        d.Profile="auto";d.Set("n_ctx","manual",JsonValue.Create(98304));d.Set("n_batch","manual",JsonValue.Create(512));d.Set("n_ubatch","automatic",null);
+        await api.SaveResourceDraftAsync(d);
+        var read=await api.ReadResourceDraftAsync();Check(read!.Value("n_ctx")!.ToString()=="98304" && read.Mode("n_ubatch")=="automatic","Independent values lost");
+        read.Profile="long_context";await api.SaveResourceDraftAsync(read);
+        Check((await api.ReadResourceDraftAsync())!.Value("n_ctx")!.ToString()=="98304","Profile erased context");
+    });
+    await Case("production-conflict-preserves-draft-without-retry",async()=>
+    {
+        var first=(await api.ReadResourceDraftAsync())!;var second=(await api.ReadResourceDraftAsync())!;
+        first.Set("n_batch","manual",JsonValue.Create(256));await api.SaveResourceDraftAsync(first);
+        second.Set("n_ctx","manual",JsonValue.Create(32768));bool conflict=false;
+        try{await api.SaveResourceDraftAsync(second);}catch(ServerApiException e){conflict=e.Status==409;}
+        Check(conflict && second.HasChanges && second.Patch()["n_ctx"]!.ToString()=="32768","Conflict silently discarded or retried");
+        Check((await api.ReadResourceDraftAsync())!.Value("n_ctx")!.ToString()=="98304","Stale draft mutated Server");
+    });
+    await Case("production-independent-reset-and-reopened-client",async()=>
+    {
+        var d=(await api.ReadResourceDraftAsync())!;d.Set("n_ctx","default",null);await api.SaveResourceDraftAsync(d);
+        using var reopened=new AlfredApiClient(api.Profile);
+        var read=(await reopened.ReadResourceDraftAsync())!;
+        Check(read.Mode("n_ctx")=="default" && read.Value("n_batch")!.ToString()=="256" && read.Mode("n_ubatch")=="automatic","Reopened client lost independent preferences");
+    });
+    await Case("production-read-only-and-wrong-model-draft",async()=>
+    {
+        var d=(await api.ReadResourceDraftAsync())!;d.Set("n_ctx","manual",JsonValue.Create(8192));d.BoundModel="local/other";
+        bool denied=false;try{await api.SaveResourceDraftAsync(d);}catch(InvalidOperationException){denied=true;}Check(denied,"Cross-model draft accepted");
+        using var reader=new AlfredApiClient(new ConnectionProfile{BaseUrl=url,Model=model,EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_READER_KEY")!});
+        d=(await reader.ReadResourceDraftAsync())!;d.Set("n_ctx","manual",JsonValue.Create(8192));denied=false;
+        try{await reader.SaveResourceDraftAsync(d);}catch(ServerApiException e){denied=e.Status==403;}Check(denied,"Read-only client wrote preferences");
+    });
+}
 else if (args[0] == "calibration-admin")
 {
     _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
@@ -335,6 +374,23 @@ else if (args[0] == "calibration-admin")
         Check(text.Contains("5/5 medidas") && text.Contains("no valida toda la ventana") && text.Contains("Hilos lote"),"Measurement scope missing");
         var after=await api.AdminAsync("api/v1/models/"+id);
         Check(JsonNode.DeepEquals(before["resources"],after["resources"]) && JsonNode.DeepEquals(before["revision"],after["revision"]),"Measurement activated or changed preferences");
+    });
+}
+else if (args[0] == "calibration-candidate")
+{
+    _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
+    string url=Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!,model=Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL")!,id=Environment.GetEnvironmentVariable("ALFRED_TEST_ADMIN_ID")!;
+    using var api=new AlfredApiClient(new ConnectionProfile{BaseUrl=url,Model=model,EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")!});
+    await Case("production-calibration-task-budget-private-candidate",async()=>
+    {
+        var before=await api.AdminAsync("api/v1/models/"+id);
+        var candidate=new JsonObject{["n_batch"]=128,["n_ubatch"]=64,["n_threads"]=2,["n_threads_batch"]=2};
+        await api.RunCalibrationAsync(id,"code_analysis",256,candidate,default);
+        var after=await api.AdminAsync("api/v1/models/"+id);var result=await api.ReadCalibrationAsync(id,default);
+        Check(JsonNode.DeepEquals(before["resources"],after["resources"]) && JsonNode.DeepEquals(before["revision"],after["revision"]),"Private candidate changed preferences");
+        var run=result["last_run"]!;
+        Check(run["workload"]!.ToString()=="code_analysis" && run["generation_budget"]!.ToString()=="256" && run["validation_status"]!.ToString()=="held_out_pass","Task/budget/quality lost");
+        Check(JsonNode.DeepEquals(run["candidate"],candidate),"Explicit candidate lost");
     });
 }
 else if (args[0] == "server-admin")

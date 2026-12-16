@@ -80,6 +80,8 @@ public sealed partial class AlfredApiClient
     internal static string DescribeCalibration(JsonObject result)
     {
         var lines = new List<string> { $"Registro {result["state"] ?? "sin datos"} · selección {result["workload"] ?? "sin datos"} · presupuesto {result["generation_budget"] ?? "sin datos"}" };
+        if(result["selection_criterion"] is JsonNode criterion)
+            lines.Add($"Criterio de Server: {criterion} · candidatos elegibles {result["eligible_candidates"]} · frontera {result["frontier_candidates"]}. Solo cambian los campos declarados automáticos.");
         if (result["last_run"] is JsonObject last)
         {
             // The server's completed counter includes the warmup; held-out
@@ -191,7 +193,9 @@ public sealed partial class AlfredApiClient
     public Task<JsonObject> ReadCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration", cancellationToken: token);
     public Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token) => RunCalibrationAsync(adminId,"short_chat",96,token);
-    public async Task<JsonObject> RunCalibrationAsync(string adminId, string workload, int budget, CancellationToken token)
+    public Task<JsonObject> RunCalibrationAsync(string adminId, string workload, int budget, CancellationToken token)
+        => RunCalibrationAsync(adminId,workload,budget,new JsonObject(),token);
+    public async Task<JsonObject> RunCalibrationAsync(string adminId, string workload, int budget, JsonObject resources, CancellationToken token)
     {
         var profile = Profile;
         var status = await AdminAsync("api/v1/system/status", cancellationToken: token);
@@ -200,8 +204,10 @@ public sealed partial class AlfredApiClient
             throw new InvalidOperationException("Medir requiere Server 1.0.15 o posterior con calibración aislada.");
         // The explicit private-candidate field also makes API 1 reject the
         // request if an older server replaces this process after the probe.
+        var manifest=await AdminAsync(ServerModelRoute(adminId),cancellationToken:token);
+        if (!ReferenceEquals(profile, Profile)) throw new OperationCanceledException("La conexión cambió.", token);
         return await AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post,
-            new JsonObject { ["resources"] = new JsonObject(), ["workload"] = workload, ["max_completion_tokens"] = budget }, token);
+            new JsonObject { ["resources"] = resources.DeepClone(), ["expected_revision"]=manifest["revision"]!.DeepClone(), ["workload"] = workload, ["max_completion_tokens"] = budget }, token);
     }
     public Task<JsonObject> CancelCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration/cancel", HttpMethod.Post, new JsonObject(), token);

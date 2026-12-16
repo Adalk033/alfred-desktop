@@ -10,18 +10,24 @@ public sealed partial class ModelsPage
     private async Task LoadResourceEditor()
     {
         if(_api==null)return;
+        _resourceDraft=null;
+        ResourceFields.Children.Clear();
+        ApplyServerResourcesButton.IsEnabled=false;
         try
         {
             var draft=await _api.ReadResourceDraftAsync(_resourceLifetime.Token);
             if(_resourceLifetime.IsCancellationRequested)return;
+            bool wasSuppressed=_suppressConfigChange;
+            _suppressConfigChange=true;
+            try{ResourceProfile.SelectedIndex=0;}finally{_suppressConfigChange=wasSuppressed;}
             _resourceDraft=draft;
             ModernResources.Visibility=draft==null?Visibility.Collapsed:Visibility.Visible;
-            if(draft==null)return;
             foreach(var field in new FrameworkElement[]{NCtxBox,NGpuLayersBox,NBatchBox,NThreadsBox,NUbatchBox,NThreadsBatchBox,FlashAttnCombo,CacheKCombo,CacheVCombo,UseMmapToggle,UseMlockToggle,OffloadKqvToggle})
-                if(field.Parent is Grid parent)parent.Visibility=Visibility.Collapsed;
-            LoadResourceHeading.Visibility=GpuResourceHeading.Visibility=BatchResourceHeading.Visibility=Visibility.Collapsed;
-            AutoTuneButton.Visibility=LowMemoryButton.Visibility=Visibility.Collapsed;
-            ResourceSummary.Text=$"Modelo {draft.BoundModel} · revisión {draft.Snapshot["revision"]} · perfil {draft.Snapshot["resources"]?["load_profile"] ?? draft.Defaults["load_profile"]}\nValores efectivos solo para la revisión cargada. Performance conserva su política GPU; Manual requiere contexto y capas resueltos explícitos.";
+                if(field.Parent is Grid parent)parent.Visibility=draft==null?Visibility.Visible:Visibility.Collapsed;
+            LoadResourceHeading.Visibility=GpuResourceHeading.Visibility=BatchResourceHeading.Visibility=draft==null?Visibility.Visible:Visibility.Collapsed;
+            AutoTuneButton.Visibility=LowMemoryButton.Visibility=draft==null?Visibility.Visible:Visibility.Collapsed;
+            if(draft==null){RefreshProfileFields();return;}
+            ResourceSummary.Text=$"Modelo {draft.BoundModel} · revisión {draft.Snapshot["revision"]} · perfil {draft.Snapshot["resources"]?["load_profile"] ?? draft.Defaults["load_profile"]}\nValores efectivos solo para la revisión cargada. Performance conserva su política GPU; Manual requiere contexto y capas resueltos explícitos y usa valores de respaldo sin selección del Registry.";
             ResourceFields.Children.Clear();
             foreach(var spec in draft.Schema.OfType<JsonObject>())AddResourceField(draft,spec);
             RefreshProfileFields();
@@ -66,7 +72,7 @@ public sealed partial class ModelsPage
         row.Children.Add(new TextBlock{Text=$"Guardado: {trace?["configured"]?.ToString() ?? "desconocido"} · Recomendado: {trace?["recommended"]?.ToString() ?? "sin evidencia"} · Efectivo: {trace?["effective"]?.ToString() ?? "desconocido"}\nOrigen: {trace?["source"]} / {trace?["selection_source"]}\n{trace?["reason"]} · Aplicación: próxima carga",TextWrapping=TextWrapping.Wrap,FontSize=12});
         if(name=="n_ctx")
         {
-            var presets=new ComboBox{Header="Contextos habituales (requieren memoria suficiente)"};
+            var presets=new ComboBox{Header="Contextos habituales (requieren memoria suficiente)",IsEnabled=_api?.HasScope("models:manage")==true};
             foreach(var n in new[]{4096,8192,16384,32768,65536,98304,131072}.Where(n=>n<=spec["maximum"]!.GetValue<int>()))presets.Items.Add(n);
             presets.SelectionChanged+=(_,_)=>{if(presets.SelectedItem is int n){mode.SelectedIndex=modes.IndexOf("manual");((NumberBox)editor).Value=n;Changed();}};
             row.Children.Add(presets);
@@ -85,6 +91,7 @@ public sealed partial class ModelsPage
     private void OnResetResources(object sender,RoutedEventArgs e)
     {
         if(_resourceDraft==null || _api?.HasScope("models:manage")!=true)return;_resourceDraft.ResetAll();
+        SelectComboByTag(ResourceProfile,_resourceDraft.Profile!);
         ResourceFields.Children.Clear();foreach(var f in _resourceDraft.Schema.OfType<JsonObject>())AddResourceField(_resourceDraft,f);
         ApplyServerResourcesButton.IsEnabled=_api?.HasScope("models:manage")==true;
         ResourceEstimate.Text="Borrador de restauración preparado. Aplicar vuelve a los defaults reales del servidor, incluido el perfil.";

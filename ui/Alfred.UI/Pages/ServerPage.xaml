@@ -84,6 +84,17 @@
                 <ComboBox x:Name="CalibrationModel" Header="Modelo" DisplayMemberPath="DisplayName" SelectedValuePath="AdminId" SelectionChanged="OnCalibrationSelection" />
                 <ComboBox x:Name="CalibrationWorkload" Header="Tarea publicada por Server" />
                 <ComboBox x:Name="CalibrationBudget" Header="Presupuesto máximo de salida" SelectedIndex="0"><x:Int32>96</x:Int32><x:Int32>192</x:Int32><x:Int32>256</x:Int32><x:Int32>512</x:Int32></ComboBox>
+                <Expander x:Name="CalibrationCandidate" Header="Candidato de recursos aislado (opcional)" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Los campos vacíos heredan la configuración guardada. Esta medición no cambia preferencias ni activa automáticamente sus resultados. Un candidato por ejecución; no hace una búsqueda combinatoria." TextWrapping="Wrap" />
+                        <NumberBox x:Name="CalibrationBatch" Header="Lote · vacío para heredar" Minimum="1" Maximum="8192" />
+                        <NumberBox x:Name="CalibrationUbatch" Header="Microlote · vacío para heredar" Minimum="0" Maximum="8192" />
+                        <NumberBox x:Name="CalibrationThreads" Header="Hilos · vacío para heredar" Minimum="0" Maximum="8192" />
+                        <NumberBox x:Name="CalibrationBatchThreads" Header="Hilos de lote · vacío para heredar" Minimum="0" Maximum="8192" />
+                        <ComboBox x:Name="CalibrationCacheK" Header="KV K" SelectedIndex="0"><x:String>Heredar</x:String><x:String>f16</x:String><x:String>q8_0</x:String><x:String>q4_0</x:String></ComboBox>
+                        <ComboBox x:Name="CalibrationCacheV" Header="KV V" SelectedIndex="0"><x:String>Heredar</x:String><x:String>f16</x:String><x:String>q8_0</x:String><x:String>q4_0</x:String></ComboBox>
+                    </StackPanel>
+                </Expander>
                 <TextBlock Text="La API 3 mide candidatos aislados; ocupación y ventana arbitrarias requieren bancos externos. Aprobar una fixture no valida toda la ventana." TextWrapping="Wrap" />
                 <StackPanel Spacing="8">
                     <Button x:Name="ReadCalibration" Content="Consultar" Click="OnReadCalibration" />
