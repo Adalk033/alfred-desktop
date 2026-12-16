@@ -245,11 +245,15 @@ public sealed partial class ServerPage : Page
                 _calibrating = id;
                 SetCalibrationActions();
                 CalibrationResult.Text = "Medición aislada en curso; preferencias conservadas…";
-                await _api.RunCalibrationAsync(id, _lifetime.Token);
+                if (CalibrationWorkload.SelectedItem is not string workload || CalibrationBudget.SelectedItem is not int budget) throw new InvalidOperationException("Consulta las tareas disponibles antes de medir.");
+                await _api.RunCalibrationAsync(id, workload, budget, _lifetime.Token);
             }
             else if (action == "cancel") await _api.CancelCalibrationAsync(id, _lifetime.Token);
             var result = await _api.ReadCalibrationAsync(id, _lifetime.Token);
             if (!Current(generation) || !Equals(CalibrationModel.SelectedValue, id)) return;
+            string? previousTask = CalibrationWorkload.SelectedItem as string;
+            CalibrationWorkload.ItemsSource = result["available_workloads"]?.AsArray().Select(v => v!.ToString()).ToList();
+            CalibrationWorkload.SelectedItem = previousTask ?? result["workload"]?.ToString();
             CalibrationResult.Text = AlfredApiClient.DescribeCalibration(result);
         }
         catch (Exception error)

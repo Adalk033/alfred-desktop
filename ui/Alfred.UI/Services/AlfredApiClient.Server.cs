@@ -190,7 +190,8 @@ public sealed partial class AlfredApiClient
 
     public Task<JsonObject> ReadCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration", cancellationToken: token);
-    public async Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token)
+    public Task<JsonObject> RunCalibrationAsync(string adminId, CancellationToken token) => RunCalibrationAsync(adminId,"short_chat",96,token);
+    public async Task<JsonObject> RunCalibrationAsync(string adminId, string workload, int budget, CancellationToken token)
     {
         var profile = Profile;
         var status = await AdminAsync("api/v1/system/status", cancellationToken: token);
@@ -200,7 +201,7 @@ public sealed partial class AlfredApiClient
         // The explicit private-candidate field also makes API 1 reject the
         // request if an older server replaces this process after the probe.
         return await AdminAsync(ServerModelRoute(adminId) + "/calibration/run", HttpMethod.Post,
-            new JsonObject { ["resources"] = new JsonObject(), ["workload"] = "short_chat", ["max_completion_tokens"] = 96 }, token);
+            new JsonObject { ["resources"] = new JsonObject(), ["workload"] = workload, ["max_completion_tokens"] = budget }, token);
     }
     public Task<JsonObject> CancelCalibrationAsync(string adminId, CancellationToken token)
         => AdminAsync(ServerModelRoute(adminId) + "/calibration/cancel", HttpMethod.Post, new JsonObject(), token);

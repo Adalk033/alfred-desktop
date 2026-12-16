@@ -82,9 +82,12 @@
             <StackPanel x:Name="CalibrationPanel" Visibility="Collapsed" Spacing="8">
                 <TextBlock Text="Calibración medida" FontSize="16" FontWeight="SemiBold" />
                 <ComboBox x:Name="CalibrationModel" Header="Modelo" DisplayMemberPath="DisplayName" SelectedValuePath="AdminId" SelectionChanged="OnCalibrationSelection" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="CalibrationWorkload" Header="Tarea publicada por Server" />
+                <ComboBox x:Name="CalibrationBudget" Header="Presupuesto máximo de salida" SelectedIndex="0"><x:Int32>96</x:Int32><x:Int32>192</x:Int32><x:Int32>256</x:Int32><x:Int32>512</x:Int32></ComboBox>
+                <TextBlock Text="La API 3 mide candidatos aislados; ocupación y ventana arbitrarias requieren bancos externos. Aprobar una fixture no valida toda la ventana." TextWrapping="Wrap" />
+                <StackPanel Spacing="8">
                     <Button x:Name="ReadCalibration" Content="Consultar" Click="OnReadCalibration" />
-                    <Button x:Name="RunCalibration" Content="Medir chat corto (96 tokens)" Click="OnRunCalibration" />
+                    <Button x:Name="RunCalibration" Content="Medir tarea seleccionada" Click="OnRunCalibration" />
                     <Button x:Name="CancelCalibration" Content="Cancelar medición" Click="OnCancelCalibration" />
                 </StackPanel>
                 <TextBlock x:Name="CalibrationHint" TextWrapping="Wrap" FontSize="12" />

@@ -12,6 +12,7 @@ static byte[] Envelope(string value, byte[] key)
     using var aes = new AesGcm(key, 16); aes.Encrypt(nonce, plaintext, ciphertext, tag); return [.. nonce, .. ciphertext, .. tag];
 }
 if (args is ["keys"]) { await KeyContract.Run(); return 0; }
+ResourceDraftContract.Run();
 var results = new List<object>();
 var https = JsonNode.Parse("""{"active":{"enabled":true},"certificate":{"state":"valid","not_after_unix":1893456000,"renewal_due":true,"verified_ip_san":"127.0.0.1","sha256":"abc"}}""");
 var certText = AlfredApiClient.DescribeCertificate(https);

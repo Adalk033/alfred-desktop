@@ -39,7 +39,7 @@ public sealed partial class ModelsPage
         foreach(var m in modes)mode.Items.Add(new ComboBoxItem{Tag=m,Content=m switch{"default"=>"Predeterminado · heredar","automatic"=>"Automático · planificador o evidencia",_=>"Manual · valor explícito"}});
         mode.SelectedIndex=modes.IndexOf(draft.Mode(name));row.Children.Add(mode);
         JsonNode? initial=draft.Value(name);
-        FrameworkElement editor=null!;Func<JsonNode?> value=()=>null;
+        Control editor=null!;Func<JsonNode?> value=()=>null;
         if(kind=="integer")
         {
             double min=double.Parse(spec["minimum"]!.ToString(),System.Globalization.CultureInfo.InvariantCulture),max=double.Parse(spec["maximum"]!.ToString(),System.Globalization.CultureInfo.InvariantCulture);
