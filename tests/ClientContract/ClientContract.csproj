@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="../../out/pdfium/bin/pdfium.dll" Link="pdfium.dll" Condition="Exists('../../out/pdfium/bin/pdfium.dll')" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../../ui/Alfred.UI/Models/ResourceDraft.cs" Link="Models/ResourceDraft.cs" />
     <Compile Include="../../ui/Alfred.UI/Models/ApiModels.cs" Link="Models/ApiModels.cs" />
     <Compile Include="../../ui/Alfred.UI/Services/AlfredApiClient*.cs" Link="Services/%(Filename)%(Extension)" />
     <Compile Include="../../ui/Alfred.UI/Services/ConnectionProfile.cs" Link="Services/ConnectionProfile.cs" />

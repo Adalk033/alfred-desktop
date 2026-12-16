@@ -38,6 +38,7 @@ public sealed partial class ModelsPage : Page
         StarterModelCombo.ItemsSource = StarterModelCatalog.Models;
         Unloaded += (_, _) =>
         {
+            _resourceLifetime.Cancel();
             _downloader.Dispose();
             _hf.Dispose();
         };
@@ -92,6 +93,7 @@ public sealed partial class ModelsPage : Page
         await LoadData();
         if (!_catalogAvailable) return;
         await LoadConfig();
+        await LoadResourceEditor();
         ApplyServerPermissions();
         await RefreshServerJobs();
         if (_api != null && StarterModelCombo.SelectedItem == null)

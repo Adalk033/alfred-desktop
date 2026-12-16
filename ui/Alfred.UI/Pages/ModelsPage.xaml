@@ -344,14 +344,24 @@
                     <ComboBox x:Name="ResourceProfile" Header="Perfil de carga del modelo"
                               HorizontalAlignment="Stretch" SelectionChanged="ResourceProfileChanged">
                         <ComboBoxItem Tag="keep" Content="Conservar perfil y límites actuales" />
-                        <ComboBoxItem Tag="auto" Content="Auto · restablecer contexto y capas" />
+                        <ComboBoxItem Tag="auto" Content="Auto · gestión independiente" />
                         <ComboBoxItem Tag="performance" Content="Performance · priorizar GPU" />
                         <ComboBoxItem Tag="long_context" Content="Long Context · priorizar ventana" />
                         <ComboBoxItem Tag="manual" Content="Manual · fijar contexto y capas" />
                     </ComboBox>
-                    <TextBlock Text="Los perfiles automáticos recalculan contexto y capas al cargar. Pulsa Aplicar recursos en Server para guardar." TextWrapping="Wrap" />
+                    <TextBlock Text="El perfil conserva los valores explícitos en la edición individual. La disponibilidad de un contexto no garantiza memoria suficiente." TextWrapping="Wrap" />
+                    <StackPanel x:Name="ModernResources" Visibility="Collapsed" Spacing="8">
+                        <TextBlock Text="Recursos por parámetro · valores predeterminados, automáticos o explícitos" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Releer (descartar borrador)" Click="OnRefreshResources" />
+                            <Button Content="Restaurar todos los defaults" Click="OnResetResources" />
+                        </StackPanel>
+                        <Button Content="Estimar configuración guardada" Click="OnEstimateSavedResources" />
+                        <TextBlock x:Name="ResourceEstimate" TextWrapping="Wrap" />
+                        <StackPanel x:Name="ResourceFields" Spacing="8" />
+                    </StackPanel>
                     <!-- Parametros de carga -->
-                    <TextBlock Text="Parámetros de carga (requieren recarga)" FontWeight="SemiBold"
+                    <TextBlock x:Name="LoadResourceHeading" Text="Parámetros de carga (requieren recarga)" FontWeight="SemiBold"
                                FontSize="13" Margin="0,4,0,0"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
@@ -445,7 +455,7 @@
                         <StackPanel Spacing="12" Padding="0,8">
 
                             <!-- Aceleración GPU -->
-                            <TextBlock Text="Aceleración GPU" FontWeight="SemiBold" FontSize="13"
+                            <TextBlock x:Name="GpuResourceHeading" Text="Aceleración GPU" FontWeight="SemiBold" FontSize="13"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 
                             <Grid ColumnSpacing="24" RowSpacing="12">
@@ -520,7 +530,7 @@
                             </Grid>
 
                             <!-- Batch avanzado -->
-                            <TextBlock Text="Procesamiento por lotes" FontWeight="SemiBold" FontSize="13"
+                            <TextBlock x:Name="BatchResourceHeading" Text="Procesamiento por lotes" FontWeight="SemiBold" FontSize="13"
                                        Margin="0,8,0,0"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
 

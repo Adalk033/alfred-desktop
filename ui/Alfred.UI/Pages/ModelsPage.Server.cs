@@ -10,6 +10,12 @@ public sealed partial class ModelsPage
     private void RefreshProfileFields()
     {
         if (NCtxBox == null || NGpuLayersBox == null) return;
+        if(_resourceDraft!=null)
+        {
+            if(!_suppressConfigChange)_resourceDraft.Profile=GetStringTag(ResourceProfile,"keep") is string choice && choice!="keep"?choice:null;
+            ApplyServerResourcesButton.IsEnabled=_api?.HasScope("models:manage")==true && _resourceDraft.HasChanges;
+            return;
+        }
         var manual = _api?.HasScope("models:manage")==true && GetStringTag(ResourceProfile,"keep")=="manual";
         NCtxBox.IsEnabled = NGpuLayersBox.IsEnabled = manual;
         NCtxBox.Visibility = NGpuLayersBox.Visibility = manual ? Visibility.Visible : Visibility.Collapsed;
@@ -38,6 +44,12 @@ public sealed partial class ModelsPage
         if(_api==null)return;ApplyServerResourcesButton.IsEnabled=false;
         try
         {
+            if(_resourceDraft!=null)
+            {
+                await _api.SaveResourceDraftAsync(_resourceDraft,_resourceLifetime.Token);
+                await LoadResourceEditor();ResourceProfile.SelectedIndex=0;
+                ConfigInfoBar.Severity=InfoBarSeverity.Success;ConfigInfoBar.Message="Cambios guardados para la próxima carga; los demás parámetros se conservan.";return;
+            }
             await _api.SetServerResourcesAsync(new ModelConfig {LoadProfile=GetStringTag(ResourceProfile,"keep"),NCtx=(int)NCtxBox.Value,NGpuLayers=(int)NGpuLayersBox.Value,NBatch=(int)NBatchBox.Value,
                 NUbatch=(int)NUbatchBox.Value,NThreads=(int)NThreadsBox.Value,NThreadsBatch=(int)NThreadsBatchBox.Value,
                 FlashAttn=GetIntTag(FlashAttnCombo,-1),OffloadKqv=OffloadKqvToggle.IsOn,UseMmap=UseMmapToggle.IsOn,UseMlock=UseMlockToggle.IsOn,
@@ -50,7 +62,7 @@ public sealed partial class ModelsPage
             ConfigInfoBar.Severity=InfoBarSeverity.Success;ConfigInfoBar.Message="Recursos guardados en Server. Se aplican en la próxima carga del modelo.";
         }
         catch(Exception error){ConfigInfoBar.Severity=InfoBarSeverity.Error;ConfigInfoBar.Message=error.Message;}
-        finally{ConfigInfoBar.IsOpen=true;ApplyServerResourcesButton.IsEnabled=true;}
+        finally{ConfigInfoBar.IsOpen=true;ApplyServerResourcesButton.IsEnabled=_resourceDraft?.HasChanges ?? true;}
     }
     private async void OnServerImport(object sender,RoutedEventArgs e)
     {
