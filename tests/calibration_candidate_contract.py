@@ -18,6 +18,7 @@ p.add_argument('--model',type=Path,required=True)
 p.add_argument('--client',type=Path,required=True)
 p.add_argument('--server-tests',type=Path,required=True)
 p.add_argument('--output',type=Path,required=True)
+p.add_argument('--task',choices=['code_analysis','structured_output'],default='code_analysis')
 a=p.parse_args()
 if a.output.exists():p.error('Use a new output')
 sys.path.insert(0,str(a.server_tests.resolve(strict=True)))
@@ -44,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix='alfred-desktop-candidate111-') as root:
    allowed_models=[s.model_id]),expected=201)['key']
   s.secrets.append(reader)
   env=os.environ.copy();env.update(ALFRED_DESKTOP_DATA_DIR=str(Path(root)/'desktop'),
-   ALFRED_TEST_URL=s.base,ALFRED_TEST_MODEL=s.model_id,ALFRED_TEST_ADMIN_ID=s.route.rsplit('/',1)[-1],
+   ALFRED_TEST_URL=s.base,ALFRED_TEST_MODEL=s.model_id,ALFRED_TEST_ADMIN_ID=s.route.rsplit('/',1)[-1],ALFRED_TEST_CALIBRATION_WORKLOAD=a.task,
    ALFRED_TEST_DESKTOP_KEY=s.admin,ALFRED_TEST_READER_KEY=reader,DOTNET_CLI_TELEMETRY_OPTOUT='1',DOTNET_NOLOGO='1')
   done=subprocess.run(['dotnet',str(client),'calibration-candidate'],env=env,capture_output=True,text=True,
    timeout=240,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
@@ -57,5 +58,7 @@ with tempfile.TemporaryDirectory(prefix='alfred-desktop-candidate111-') as root:
  except Exception as error:
   report['status']='FAIL';report['error_type']=type(error).__name__;raise
  finally:
+  try:report['calibration_snapshot']=s.api(s.route+'/calibration')
+  except Exception:report['calibration_snapshot_unavailable']=True
   s.stop();atomic_write_evidence(a.output,report)
 print(report['status'])

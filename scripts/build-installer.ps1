@@ -26,7 +26,11 @@ $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').
 $output=Join-Path $repo "out/installers/$stamp"
 $payload=Join-Path $output 'payload'
 New-Item -ItemType Directory -Path $payload -Force | Out-Null
-foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object { $_.Extension -ne '.pdb' }) {
+# Local QA hosts can share the build directory; never distribute them or their
+# runtime/dependency companions as application payload.
+foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object {
+    $_.Extension -ne '.pdb' -and $_.Name -notmatch '^Alfred\.(KeysQA|VisualQA|HybridQA)\.'
+}) {
     $target=Join-Path $payload $file.FullName.Substring($source.Length+1)
     New-Item -ItemType Directory -Path (Split-Path -Parent $target) -Force | Out-Null
     Copy-Item -LiteralPath $file.FullName -Destination $target

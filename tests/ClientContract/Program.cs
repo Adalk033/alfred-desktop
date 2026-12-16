@@ -385,11 +385,12 @@ else if (args[0] == "calibration-candidate")
     {
         var before=await api.AdminAsync("api/v1/models/"+id);
         var candidate=new JsonObject{["n_batch"]=128,["n_ubatch"]=64,["n_threads"]=2,["n_threads_batch"]=2};
-        await api.RunCalibrationAsync(id,"code_analysis",256,candidate,default);
+        string task=Environment.GetEnvironmentVariable("ALFRED_TEST_CALIBRATION_WORKLOAD") ?? "code_analysis";
+        await api.RunCalibrationAsync(id,task,256,candidate,default);
         var after=await api.AdminAsync("api/v1/models/"+id);var result=await api.ReadCalibrationAsync(id,default);
         Check(JsonNode.DeepEquals(before["resources"],after["resources"]) && JsonNode.DeepEquals(before["revision"],after["revision"]),"Private candidate changed preferences");
         var run=result["last_run"]!;
-        Check(run["workload"]!.ToString()=="code_analysis" && run["generation_budget"]!.ToString()=="256" && run["validation_status"]!.ToString()=="held_out_pass","Task/budget/quality lost");
+        Check(run["workload"]!.ToString()==task && run["generation_budget"]!.ToString()=="256" && run["validation_status"]!.ToString()=="held_out_pass","Task/budget/quality lost");
         Check(JsonNode.DeepEquals(run["candidate"],candidate),"Explicit candidate lost");
     });
 }

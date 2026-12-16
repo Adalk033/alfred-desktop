@@ -106,6 +106,9 @@ public sealed partial class ModelsPage
         {
             var p=await _api.ReadSavedResourcePlanAsync(_resourceLifetime.Token);
             var lines=new List<string>{$"Estado {p["status"]} · solicitado {p["requested_context_length"]} · estimado {p["estimated_fit_context_length"]} · reserva {p["reserve_bytes_per_device"]} bytes. No garantiza carga ni calidad."};
+            if(p["reason"] is JsonNode reason)lines.Add("Motivo del planificador: "+reason);
+            if(p["status"]?.ToString() is not ("estimated_fit" or "allocated"))
+                lines.Add("Alternativas para preparar otro intento: liberar RAM/VRAM, elegir explícitamente otro contexto, un formato KV compatible o una colocación diferente. Los cambios requieren Aplicar y una próxima carga.");
             foreach(var mem in p["estimated_memory"]?.AsArray().OfType<JsonObject>() ?? [])lines.Add($"{mem["name"]}: pesos {mem["model_bytes"]} · KV/estado {mem["context_bytes"]} · cómputo {mem["compute_bytes"]} bytes");
             ResourceEstimate.Text=string.Join(Environment.NewLine,lines);
         }catch(Exception error){ResourceEstimate.Text=error.Message;}

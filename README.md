@@ -1,8 +1,27 @@
-# Alfred Desktop 1.0.10
+# Alfred Desktop 1.0.11
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
-## What's new in 1.0.10
+## What's new in 1.0.11
+
+With Server 1.0.16, the model resource editor reads fifteen supported fields from
+Server and offers independent Default, Automatic and Manual modes where available.
+Individual and full resets prepare a draft; applying sends edited fields with a
+revision check and affects the next load. Profile changes preserve overrides, and
+revision conflicts preserve the draft without silently overwriting another edit.
+
+Context diagnostics distinguish administrative, model-declared, advertised,
+historical, estimated and effective windows. The explicit planner preview describes
+the saved configuration; previewing an unsaved draft remains pending. A loaded
+context does not certify full-window quality. Older Servers retain the legacy editor.
+
+Calibration reads supported workloads and offers output budgets and optional private
+resource candidates. It preserves production preferences, supports cancellation and
+shows evidence scope and fallback. These controls do not activate automatic choices.
+Visual QA and its limitations are tracked in the Server continuation report; builds
+and HTTP contracts alone do not certify DPI, layout or accessibility.
+
+## Changes introduced in 1.0.10
 
 The Server page reads calibration APIs 1–3 and recognizes isolated calibration
 as a busy state. Starting a 96-token short-chat measurement requires API 3 (Server 1.0.15),

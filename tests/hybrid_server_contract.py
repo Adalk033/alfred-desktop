@@ -25,7 +25,7 @@ from advanced_inference_validation import Experiment,sha256,atomic_write_evidenc
 
 args=SimpleNamespace(server=a.server.resolve(strict=True),gguf=a.model.resolve(strict=True),
  backend='cpu',profile='auto',gpu_layers=0,batch=512,ubatch=64,threads=0,threads_batch=0,
- flash_attn=-1,cache_k='f16',cache_v='f16',context_limit=16384,timeout=240,max_tokens=96,
+ flash_attn=-1,cache_k='f16',cache_v='f16',context_limit=131072,timeout=240,max_tokens=96,
  thinking='off',reasoning_effort=None)
 client=a.client.resolve(strict=True)
 report=dict(server_binary_sha256=sha256(args.server),client_contract_sha256=sha256(client),
