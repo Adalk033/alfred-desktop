@@ -357,6 +357,7 @@
                             <Button Content="Restaurar todos los defaults" Click="OnResetResources" />
                         </StackPanel>
                         <Button Content="Estimar configuración guardada" Click="OnEstimateSavedResources" />
+                        <Button x:Name="EstimateDraftResourcesButton" Content="Estimar borrador sin guardar" Click="OnEstimateDraftResources" Visibility="Collapsed" />
                         <TextBlock x:Name="ResourceEstimate" TextWrapping="Wrap" />
                         <StackPanel x:Name="ResourceFields" Spacing="8" />
                     </StackPanel>

@@ -281,6 +281,18 @@ else if (args[0] == "hybrid-admin")
     _ = Environment.GetEnvironmentVariable("ALFRED_DESKTOP_DATA_DIR") ?? throw new Exception("Isolated profile required");
     string url=Environment.GetEnvironmentVariable("ALFRED_TEST_URL")!,model=Environment.GetEnvironmentVariable("ALFRED_TEST_MODEL")!;
     using var api=new AlfredApiClient(new ConnectionProfile{BaseUrl=url,Model=model,EphemeralKey=Environment.GetEnvironmentVariable("ALFRED_TEST_DESKTOP_KEY")!});
+    await Case("production-preview-does-not-save-draft",async()=>
+    {
+        var d=await api.ReadResourceDraftAsync() ?? throw new Exception("Configuration API missing");
+        var before=d.Snapshot.DeepClone();
+        d.Profile="auto";d.Set("n_ctx","manual",JsonValue.Create(8192));d.Set("n_ubatch","manual",JsonValue.Create(128));
+        var patch=d.Patch().DeepClone();
+        var plan=await api.PreviewResourceDraftAsync(d);
+        Check(plan["scope"]!.ToString()=="draft" && plan["requested_context_length"]!.GetValue<int>()==8192 && !plan["preferences_persisted"]!.GetValue<bool>(),"Preview did not evaluate draft");
+        Check(JsonNode.DeepEquals(before,(await api.ReadResourceDraftAsync())!.Snapshot) && JsonNode.DeepEquals(patch,d.Patch()),"Preview mutated preferences or draft");
+        d.BoundModel="local/other";bool denied=false;
+        try{await api.PreviewResourceDraftAsync(d);}catch(InvalidOperationException){denied=true;}Check(denied,"Cross-model preview accepted");
+    });
     await Case("production-resource-draft-fixed-context-and-profile",async()=>
     {
         var d=await api.ReadResourceDraftAsync() ?? throw new Exception("Configuration API missing");

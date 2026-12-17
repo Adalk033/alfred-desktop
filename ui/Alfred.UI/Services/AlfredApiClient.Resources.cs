@@ -31,4 +31,13 @@ public sealed partial class AlfredApiClient
         var model=await Installed(Profile.Model);
         return await AdminAsync(ServerModelRoute(model["admin_id"]!.ToString())+"/plan",cancellationToken:token);
     }
+    public async Task<JsonObject> PreviewResourceDraftAsync(ResourceDraft draft,CancellationToken token=default)
+    {
+        if(draft.BoundModel!=Profile.Model || draft.BoundServer!=Profile.ServerRoot.AbsoluteUri)throw new InvalidOperationException("El borrador pertenece a otra conexión o modelo");
+        if(draft.Snapshot["draft_preview_api"]?.GetValue<int>() is not >=1)throw new InvalidOperationException("Este servidor no admite estimar borradores. Actualiza Alfred Server.");
+        var patch=draft.Patch();
+        var result=await AdminAsync(ServerModelRoute(draft.Snapshot["admin_id"]!.ToString())+"/configuration/preview",HttpMethod.Post,patch,token);
+        if(draft.BoundModel!=Profile.Model || draft.BoundServer!=Profile.ServerRoot.AbsoluteUri || !JsonNode.DeepEquals(patch,draft.Patch()))throw new OperationCanceledException("El borrador cambió durante la estimación",token);
+        return result;
+    }
 }

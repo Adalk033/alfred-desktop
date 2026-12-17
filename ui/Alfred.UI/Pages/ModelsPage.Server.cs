@@ -6,7 +6,11 @@ namespace Alfred.UI.Pages;
 
 public sealed partial class ModelsPage
 {
-    private void ResourceProfileChanged(object sender, SelectionChangedEventArgs e) => RefreshProfileFields();
+    private void ResourceProfileChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RefreshProfileFields();
+        if(!_suppressConfigChange && _resourceDraft!=null)ResourceEstimate.Text="Perfil del borrador modificado. Solicita una nueva estimación.";
+    }
     private void RefreshProfileFields()
     {
         if (NCtxBox == null || NGpuLayersBox == null) return;

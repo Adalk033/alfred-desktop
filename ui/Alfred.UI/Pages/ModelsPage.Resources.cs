@@ -11,6 +11,8 @@ public sealed partial class ModelsPage
     {
         if(_api==null)return;
         _resourceDraft=null;
+        EstimateDraftResourcesButton.Visibility=Visibility.Collapsed;
+        ResourceEstimate.Text="";
         ResourceFields.Children.Clear();
         ApplyServerResourcesButton.IsEnabled=false;
         try
@@ -21,6 +23,8 @@ public sealed partial class ModelsPage
             _suppressConfigChange=true;
             try{ResourceProfile.SelectedIndex=0;}finally{_suppressConfigChange=wasSuppressed;}
             _resourceDraft=draft;
+            EstimateDraftResourcesButton.Visibility=draft?.Snapshot["draft_preview_api"]?.GetValue<int>() is >=1?Visibility.Visible:Visibility.Collapsed;
+            EstimateDraftResourcesButton.IsEnabled=_api.HasScope("models:manage") && _api.HasScope("system:read");
             ModernResources.Visibility=draft==null?Visibility.Collapsed:Visibility.Visible;
             foreach(var field in new FrameworkElement[]{NCtxBox,NGpuLayersBox,NBatchBox,NThreadsBox,NUbatchBox,NThreadsBatchBox,FlashAttnCombo,CacheKCombo,CacheVCombo,UseMmapToggle,UseMlockToggle,OffloadKqvToggle})
                 if(field.Parent is Grid parent)parent.Visibility=draft==null?Visibility.Visible:Visibility.Collapsed;
@@ -84,6 +88,7 @@ public sealed partial class ModelsPage
             string m=(mode.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "default";
             editor.IsEnabled=m=="manual" && _api?.HasScope("models:manage")==true;
             draft.Set(name,m,value());ApplyServerResourcesButton.IsEnabled=_api?.HasScope("models:manage")==true && draft.HasChanges;
+            ResourceEstimate.Text="Borrador modificado. Solicita una nueva estimación antes de aplicar.";
         }
         editor.IsEnabled=draft.Mode(name)=="manual" && _api?.HasScope("models:manage")==true;
         mode.IsEnabled=_api?.HasScope("models:manage")==true;
@@ -99,13 +104,20 @@ public sealed partial class ModelsPage
         ResourceEstimate.Text="Borrador de restauración preparado. Aplicar vuelve a los defaults reales del servidor, incluido el perfil.";
     }
     private async void OnEstimateSavedResources(object sender,RoutedEventArgs e)
+        =>await EstimateResources(false);
+    private async void OnEstimateDraftResources(object sender,RoutedEventArgs e)
+        =>await EstimateResources(true);
+    private async Task EstimateResources(bool preview)
     {
         if(_api==null)return;
-        ResourceEstimate.Text="Estimando la configuración guardada; el borrador pendiente no se aplica…";
+        var draft=_resourceDraft;
+        if(preview && draft==null)return;
+        ResourceEstimate.Text=preview?"Estimando el borrador sin guardar. Descarga el modelo antes de estimar; no se modifican preferencias…":"Estimando la configuración guardada; el borrador pendiente no se aplica…";
         try
         {
-            var p=await _api.ReadSavedResourcePlanAsync(_resourceLifetime.Token);
-            var lines=new List<string>{$"Estado {p["status"]} · solicitado {p["requested_context_length"]} · estimado {p["estimated_fit_context_length"]} · reserva {p["reserve_bytes_per_device"]} bytes. No garantiza carga ni calidad."};
+            var p=preview?await _api.PreviewResourceDraftAsync(draft!,_resourceLifetime.Token):await _api.ReadSavedResourcePlanAsync(_resourceLifetime.Token);
+            if(preview && !ReferenceEquals(draft,_resourceDraft))return;
+            var lines=new List<string>{preview?$"Estimación del borrador · revisión guardada {p["saved_revision"]} · sin guardar":"Estimación de configuración guardada",$"Estado {p["status"]} · solicitado {p["requested_context_length"]} · estimado {p["estimated_fit_context_length"]} · reserva {p["reserve_bytes_per_device"]} bytes. No garantiza carga ni calidad."};
             if(p["reason"] is JsonNode reason)lines.Add("Motivo del planificador: "+reason);
             if(p["status"]?.ToString() is not ("estimated_fit" or "allocated"))
                 lines.Add("Alternativas para preparar otro intento: liberar RAM/VRAM, elegir explícitamente otro contexto, un formato KV compatible o una colocación diferente. Los cambios requieren Aplicar y una próxima carga.");
