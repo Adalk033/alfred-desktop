@@ -1,4 +1,16 @@
-# Alfred Desktop 1.0.11
+# Alfred Desktop 1.0.12
+
+
+With Server1.0.17, estimate an unsaved resource draft before applying it. The
+button is negotiated from Server capability and keeps saved/draft/effective
+configuration distinct. Editing resources or profile invalidates the estimate;
+responses for changed drafts, connections or models are discarded. An idle,
+unloaded Server is required; preview never unloads a model or saves preferences.
+Production C# services pass the new preview contract. Visual/DPI QA remains
+BLOCKED after a fresh helper42035 retry; no visual result is claimed.
+See the [runtime117 continuation](../alfred-server/docs/CONTINUATION_1217_RUNTIME_UPGRADE_AND_CONSOLIDATION.md).
+The sections below retain the historical1.0.11 evidence and pending scope.
+
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
