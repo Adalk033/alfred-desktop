@@ -11,6 +11,10 @@ BLOCKED after a fresh helper42035 retry; no visual result is claimed.
 See the [runtime117 continuation](../alfred-server/docs/CONTINUATION_1217_RUNTIME_UPGRADE_AND_CONSOLIDATION.md).
 The sections below retain the historical1.0.11 evidence and pending scope.
 
+The1.0.12 test installer has595 manifest-verified files and matches the tested
+build, including its application DLL and resources. It has not been installed.
+See [exact paths, identities and SHA-256 hashes](../alfred-server/docs/architecture/evidence/release117-delivery.json).
+
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
