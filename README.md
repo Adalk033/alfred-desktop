@@ -2,6 +2,13 @@
 
 Alfred Desktop is a standalone WinUI client for Alfred Server. It manages your local chat history, memory, personality settings, documents, and preferences. Server receives the messages the client explicitly sends. Closing Desktop leaves the shared server running.
 
+The 1.0.11 test installer was generated without installation. Its self-contained
+payload has595 verified files, required licenses and no local QA hosts. The code
+build and production-service contracts pass; visual/DPI and actual GUI restart
+checks remain blocked by the Computer Use window-capture helper. See the Server
+[delivery report](../alfred-server/docs/CONTINUATION_1216_HYBRID_CONFIGURATION_AND_INFERENCE.md)
+for exact artifacts, hashes and pending criteria.
+
 ## What's new in 1.0.11
 
 With Server 1.0.16, the model resource editor reads fifteen supported fields from
