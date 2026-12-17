@@ -95,7 +95,7 @@ python tests/test_migration.py
 
 ## Windows x64 installer
 
-Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.10-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
+Run `./installer.ps1 -NoRestore` to create a self-contained Release build and generate `out/installers/<run>/Alfred-Desktop-v1.0.11-win-x64-setup.exe`. Omit `-NoRestore` if packages still need to be restored.
 
 Install Inno Setup 6 or 7, or specify `-InnoCompiler <ISCC.exe>`. Use `-SkipBuild` to package an existing Release build. The installer bundles .NET, the Windows App SDK, PDFium, and app-local Visual C++ runtime libraries. It installs per user and adds a separate Windows Apps entry and uninstaller.
 
